@@ -102,7 +102,7 @@ if __name__ == "__main__":
     print("setObsData...")
     cyLinEMI.setObsData(obsData)
     print("setLambda...")
-    cyLinEMI.setLambda(lambdaRho=4.0,  lambdaPhi=4.0,  lambdaX=4.0,  lambdaM=1.0)
+    cyLinEMI.setLambda(lambdaRho=2.0,  lambdaPhi=2.0,  lambdaX=2.0,  lambdaM=1.0)
     print("inversion...")
     cyLinEMI.inversion()
     print("getInvMod...")
@@ -134,3 +134,5 @@ if __name__ == "__main__":
              np.sum(model*SensMatrix4d[2,:,:,:]),
              np.sum(model*SensMatrix4d[3,:,:,:])]
     print(f"frowardOP:{forOP}")
+    #%%
+    os.system("python -u  '/home/jintai/proj/tunnelSigma/experiment_03/plotFunc.py' ")

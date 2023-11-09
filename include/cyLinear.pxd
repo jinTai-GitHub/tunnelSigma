@@ -31,7 +31,7 @@ cdef extern from "CylinLinear_cpp.h" namespace "CylinLinear":
         double frequency
         double magMomnent
         bint outMagField
-        size_t configNum, lenRho, lenPhi, lenZ
+        size_t configNum, lenRho, lenPhi, lenZ, lenZFFT, lenPhiFFT
         COMPLEX128_t *invMod3d, *sens3d, *predData
 
         _CylinGrid cylinGrid

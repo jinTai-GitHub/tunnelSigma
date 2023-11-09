@@ -57,7 +57,7 @@ if __name__ == "__main__":
     modRhos = np.array([bgRhos, bgRhos, abRhos, bgRhos], dtype=np.float64)
     # Nphi= np.random.randint(61, 101)
     # Nz = np.random.randint(61, 101)
-    Nphi=181
+    Nphi= 181
     Nz = 201
     # 实验x:
     height = 0.2
@@ -67,7 +67,7 @@ if __name__ == "__main__":
     rhoGrid = np.logspace(np.log10(0.01), np.log10(0.1), 5, dtype=np.float64)
     rhoGrid2 = np.logspace(np.log10(0.1), np.log10(0.5), 41, dtype=np.float64)
     rhoGrid3 = np.logspace(np.log10(0.5), np.log10(5.1), 81, dtype=np.float64)
-    rhoGrid4 = np.logspace(np.log10(5.1), np.log10(15), 41, dtype=np.float64)
+    rhoGrid4 = np.logspace(np.log10(5.1), np.log10(15), 40, dtype=np.float64)
     rhoGrid  = np.concatenate([rhoGrid, rhoGrid2[1:], rhoGrid3[1:], rhoGrid4[1:]], axis=0)
     phiGrid = np.linspace(0.0, np.pi*2, Nphi, dtype=np.float64)
     zGrid = np.linspace(-25, 25, Nz, dtype=np.float64)
