@@ -134,3 +134,5 @@ if __name__ == "__main__":
              np.sum(model*SensMatrix4d[2,:,:,:]),
              np.sum(model*SensMatrix4d[3,:,:,:])]
     print(f"frowardOP:{forOP}")
+    #%%
+    os.system("python -u  '/home/jintai/proj/tunnelSigma/experiment_03/plotFunc.py' ")

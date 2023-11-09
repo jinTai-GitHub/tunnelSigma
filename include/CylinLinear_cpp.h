@@ -46,7 +46,7 @@ class EMICylin{
     double magMomnent;
     double lambdaRho, lambdaPhi, lambdaX, lambdaM; /*反演的正则化权重*/
     bool outMagField;
-    size_t configNum,lenRho, lenPhi,lenZ;
+    size_t configNum, lenRho, lenPhi, lenZ, lenXFFT,lenPhiFFT;
 
     Eigen::MatrixXd configEmit_XYZ, configRece_XYZ;
     Eigen::ArrayXd configOffset;

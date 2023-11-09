@@ -77,3 +77,4 @@ if __name__=="__main__":
     sliceModel(fig,ax, obsYGrid, obsXGrid, np.real(reConstructData[3, :, :]), "(d)")
     fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"reConstructData_(d).png",
                         bbox_inches = 'tight')
+    #%%

@@ -22,12 +22,15 @@ EMICylin::EMICylin(Eigen::Map<Eigen::ArrayXd> rhoGrid, Eigen::Map<Eigen::ArrayXd
     this->lenRho = this->cylinGrid.rhoGrid.size()-1;
     this->lenPhi = this->cylinGrid.phiGrid.size()-1;
     this->lenZ = this->cylinGrid.zGrid.size()-1;
-    this->mod3d = new COMPLEX128_t[lenRho*lenPhi*lenZ]();
-    this->mod3dFD = new COMPLEX128_t[lenRho*lenPhi*lenZ]();
-    this->sens3d = new COMPLEX128_t[this->configNum* lenRho*lenPhi*lenZ]();
-    this->sens3dFD = new COMPLEX128_t[this->configNum* lenRho*lenPhi*lenZ]();
-    this->predData = new COMPLEX128_t[this->configNum* lenPhi*lenZ]();
-    this->predDataFD = new COMPLEX128_t[this->configNum* lenPhi*lenZ]();//置为0，这个很重要！
+    this->lenXFFT=this->lenZ;
+    this->lenPhiFFT=this->lenPhi;
+
+    this->mod3d = new COMPLEX128_t[this->lenRho*this->lenPhi*this->lenZ]();
+    this->mod3dFD = new COMPLEX128_t[this->lenRho*this->lenPhi*this->lenZ]();
+    this->sens3d = new COMPLEX128_t[this->configNum* this->lenRho*this->lenPhi*this->lenZ]();
+    this->sens3dFD = new COMPLEX128_t[this->configNum* this->lenRho*this->lenPhi*this->lenZ]();
+    this->predData = new COMPLEX128_t[this->configNum* this->lenPhi*this->lenZ]();
+    this->predDataFD = new COMPLEX128_t[this->configNum* this->lenPhi*this->lenZ]();//置为0，这个很重要！
     this->obsData =NULL;
     this->obsDataFD=NULL;
     this->invMod3d =NULL;/*设置观测数据的时候在创建内存*/
@@ -314,7 +317,7 @@ void EMICylin::setObsData(COMPLEX128_t* obsData, size_t configNum, size_t phiNum
 }
 void EMICylin::setLambda(double lambdaRho, double lambdaPhi, double lambdaX, double lambdaM){     
     this->lambdaRho = lambdaRho;
-    this->lambdaRho = lambdaRho;
+    this->lambdaPhi = lambdaPhi;
     this->lambdaX = lambdaX;
     this->lambdaM = lambdaM;
 }
