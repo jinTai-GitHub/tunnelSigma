@@ -75,16 +75,16 @@ cdef class cyEMICylin:
     def runPred(self):
         self._cthisPtr.runPredData()
     def getPredData(self, bool isIP):
-        # cdef np.ndarray[np.complex128_t, ndim=3, mode="c"] c_outField = np.ascontiguousarray(np.zeros((self._cthisPtr.configNum, self._cthisPtr.lenPhi, self._cthisPtr.lenZ), dtype = np.complex128))
-        # for idx in range(self._cthisPtr.configNum):
-        #     self._cthisPtr.getPredData(Map[MatrixXcd](c_outField[idx]), <size_t>idx, <bool>isIP)
-        # return c_outField
-        cdef np.ndarray[np.complex128_t, ndim=3, mode="c"] outField = np.ascontiguousarray(np.zeros((self._cthisPtr.configNum, self._cthisPtr.lenPhi, self._cthisPtr.lenZ), dtype = np.complex128))
-        for idChan in range(self._cthisPtr.configNum):
-            for idRow in range(self._cthisPtr.lenPhi):
-                for idCol in range(self._cthisPtr.lenZ):
-                    outField[idChan,idRow,idCol] = self._cthisPtr.predData[idChan*(self._cthisPtr.lenPhi*self._cthisPtr.lenZ)+idRow*self._cthisPtr.lenZ+idCol]
-        return outField
+        cdef np.ndarray[np.complex128_t, ndim=3, mode="c"] c_outField = np.ascontiguousarray(np.zeros((self._cthisPtr.configNum, self._cthisPtr.lenPhi, self._cthisPtr.lenZ), dtype = np.complex128))
+        for idx in range(self._cthisPtr.configNum):
+            self._cthisPtr.getPredData(Map[MatrixXcd](c_outField[idx]), <size_t>idx, <bool>isIP)
+        return c_outField
+        # cdef np.ndarray[np.complex128_t, ndim=3, mode="c"] outField = np.ascontiguousarray(np.zeros((self._cthisPtr.configNum, self._cthisPtr.lenPhi, self._cthisPtr.lenZ), dtype = np.complex128))
+        # for idChan in range(self._cthisPtr.configNum):
+        #     for idRow in range(self._cthisPtr.lenPhi):
+        #         for idCol in range(self._cthisPtr.lenZ):
+        #             outField[idChan,idRow,idCol] = self._cthisPtr.predData[idChan*(self._cthisPtr.lenPhi*self._cthisPtr.lenZ)+idRow*self._cthisPtr.lenZ+idCol]
+        # return outField
         
     def genSens(self, isIP, intPtNum):
         self._cthisPtr.genSens(<bool> isIP, <size_t> intPtNum)
@@ -93,13 +93,13 @@ cdef class cyEMICylin:
         self._cthisPtr.loadSens(<COMPLEX128_t*> &c_inputSens[0,0,0,0], np.size(c_inputSens,0), np.size(c_inputSens,1), np.size(c_inputSens,2), np.size(c_inputSens,3))
     def getSens(self):
         cdef np.ndarray[np.complex128_t, ndim=4, mode="c"] sens = np.ascontiguousarray(np.zeros((self._cthisPtr.configNum, self._cthisPtr.lenRho ,self._cthisPtr.lenPhi, self._cthisPtr.lenZ), dtype = np.complex128))
-        cdef size_t countID =0
+        cdef size_t idSens
         for idC in range(self._cthisPtr.configNum):
             for idz in range(self._cthisPtr.lenRho):
                 for idRow in range(self._cthisPtr.lenPhi):
                     for idCol in range(self._cthisPtr.lenZ):
-                        sens[idC, idz, idRow, idCol] = self._cthisPtr.sens3d[countID]
-                        countID+=1
+                        idSens = idC*self._cthisPtr.lenRho*self._cthisPtr.lenPhiFFT*self._cthisPtr.lenZFFT+idz*self._cthisPtr.lenPhiFFT*self._cthisPtr.lenZFFT+idRow*self._cthisPtr.lenZFFT+idCol
+                        sens[idC, idz, idRow, idCol] = self._cthisPtr.sens3d[idSens]
         return sens
     def initPredFFT(self):
         self._cthisPtr.initPredFFT()
@@ -116,5 +116,5 @@ cdef class cyEMICylin:
         for idz in range(self._cthisPtr.lenRho):
             for idRow in range(self._cthisPtr.lenPhi):
                 for idCol in range(self._cthisPtr.lenZ):
-                    model[idz, idRow, idCol] = self._cthisPtr.invMod3d[idz*self._cthisPtr.lenPhi*self._cthisPtr.lenZ+idRow*self._cthisPtr.lenZ+idCol]
+                    model[idz, idRow, idCol] = self._cthisPtr.invMod3d[idz*self._cthisPtr.lenPhiFFT*self._cthisPtr.lenZFFT+idRow*self._cthisPtr.lenZFFT+idCol]
         return model

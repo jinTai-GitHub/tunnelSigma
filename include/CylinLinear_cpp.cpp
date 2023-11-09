@@ -22,15 +22,17 @@ EMICylin::EMICylin(Eigen::Map<Eigen::ArrayXd> rhoGrid, Eigen::Map<Eigen::ArrayXd
     this->lenRho = this->cylinGrid.rhoGrid.size()-1;
     this->lenPhi = this->cylinGrid.phiGrid.size()-1;
     this->lenZ = this->cylinGrid.zGrid.size()-1;
-    this->lenXFFT=this->lenZ;
+    
     this->lenPhiFFT=this->lenPhi;
+    this->lenZFFT=2*this->lenZ-1;
+    this->startShiftZ = (size_t)(this->lenZ-1)/2;/*this->lenSensZ, 这里敏感度函数也为测区大小*/
 
-    this->mod3d = new COMPLEX128_t[this->lenRho*this->lenPhi*this->lenZ]();
-    this->mod3dFD = new COMPLEX128_t[this->lenRho*this->lenPhi*this->lenZ]();
-    this->sens3d = new COMPLEX128_t[this->configNum* this->lenRho*this->lenPhi*this->lenZ]();
-    this->sens3dFD = new COMPLEX128_t[this->configNum* this->lenRho*this->lenPhi*this->lenZ]();
-    this->predData = new COMPLEX128_t[this->configNum* this->lenPhi*this->lenZ]();
-    this->predDataFD = new COMPLEX128_t[this->configNum* this->lenPhi*this->lenZ]();//置为0，这个很重要！
+    this->mod3d = new COMPLEX128_t[this->lenRho*this->lenPhiFFT*this->lenZFFT]();
+    this->mod3dFD = new COMPLEX128_t[this->lenRho*this->lenPhiFFT*this->lenZFFT]();
+    this->sens3d = new COMPLEX128_t[this->configNum* this->lenRho*this->lenPhiFFT*this->lenZFFT]();
+    this->sens3dFD = new COMPLEX128_t[this->configNum* this->lenRho*this->lenPhiFFT*this->lenZFFT]();
+    this->predData = new COMPLEX128_t[this->configNum* this->lenPhiFFT*this->lenZFFT]();
+    this->predDataFD = new COMPLEX128_t[this->configNum* this->lenPhiFFT*this->lenZFFT]();//置为0，这个很重要！
     this->obsData =NULL;
     this->obsDataFD=NULL;
     this->invMod3d =NULL;/*设置观测数据的时候在创建内存*/
@@ -55,7 +57,7 @@ void EMICylin::setModPara(COMPLEX128_t* modArrRhoPhiX, size_t layerN, size_t lin
         for(size_t idz=0;idz<layerN;++idz){/*rho方向*/
             for(size_t idy=0;idy<lineN;++idy){/*phi方向*/
                 for(size_t idx=0;idx<cubeN;++idx){ /*z方向*/
-                    this->mod3d[idz*lineN*cubeN+idy*cubeN+idx]=modArrRhoPhiX[idz*lineN*cubeN+idy*cubeN+idx];
+                    this->mod3d[idz*this->lenPhiFFT*this->lenZFFT+idy*this->lenZFFT+idx]=modArrRhoPhiX[idz*lineN*cubeN+idy*cubeN+idx];
                 }
             }
         }//endfor
@@ -68,12 +70,12 @@ void EMICylin::setModPara(COMPLEX128_t* modArrRhoPhiX, size_t layerN, size_t lin
 void EMICylin::initPredFFT(){
     int rank =2;
     //每个矩阵是 5*6， 5组，每组6个连续的
-    int n[] = {(int)this->cylinGrid.phiGrid.size()-1, (int) this->cylinGrid.zGrid.size()-1};
+    int n[] = {(int)this->lenPhiFFT, (int) this->lenZFFT};
     int idist = n[0]*n[1], odist = n[0]*n[1];
     int istride  = 1, ostride =1; /* array is contiguous in memory */
     int *inembed = n, *onembed = n;
-    int fftNUM_sens = (int) (this->cylinGrid.rhoGrid.size()-1)*this->configNum;
-    int fftNUM_mod = (int) (this->cylinGrid.rhoGrid.size()-1);
+    int fftNUM_sens = (int) this->lenRho*this->configNum;
+    int fftNUM_mod = (int) this->lenRho;
     int fftNUM_data = this->configNum; //只有一条线，转一下是一个下一行数据, 做的是二维FFT，因此一个装置只有一个FFTd, 只有装置类型数量的组数
     this->modFFT = fftw_plan_many_dft(rank,  n,  fftNUM_mod,
                             reinterpret_cast<fftw_complex*> (&this->mod3d[0]), inembed,
@@ -100,9 +102,9 @@ void EMICylin::runPredData(){
     fftw_execute(this->modFFT);
     fftw_execute(this->sensFFT);
     /*在频率域做乘法*/
-    size_t lenRho = this->cylinGrid.rhoGrid.size()-1;
-    size_t lenPhi = this->cylinGrid.phiGrid.size()-1;
-    size_t lenZ = this->cylinGrid.zGrid.size()-1;
+    size_t lenRho = this->lenRho;
+    size_t lenPhi = this->lenPhiFFT;
+    size_t lenZ = this->lenZFFT;
     size_t shiftLayer = lenZ*lenPhi, shiftChannel = lenRho*lenZ*lenPhi;
 
     size_t sizeData = this->configNum* lenPhi*lenZ;
@@ -120,10 +122,10 @@ void EMICylin::runPredData(){
     }//endFor1
     /*IFFT 然后除以长度*/
     fftw_execute(this->predIFFT);
-    double div_Value = lenPhi*lenZ;
+    double FFTdiv_Value = lenPhi*lenZ;
     //revise the data in space domain
     for(size_t idz = 0; idz<sizeData; ++idz){
-        this->predData[idz]/=(div_Value);
+        this->predData[idz]/=(FFTdiv_Value);
     }
 }//endFunc
 void EMICylin::genSens(bool isMagnetic, const size_t &intPtNum){
@@ -152,8 +154,8 @@ Eigen::Vector3d cellLoc_Cylin;/*每个单元的坐标，多种格式*/
 Eigen::Vector3d cellLoc_CylinXYZ;//巷道柱坐标转化的XYZ，与实际的有偏差
 Eigen::Vector3d cellLoc_XYZ; //X为巷道延伸方向，Y为水平方向，Z为深度方向
 size_t rhoLen = this->cylinGrid.rhoGrid.size()-1;
-size_t phiLen = this->cylinGrid.phiGrid.size()-1;
-size_t zLen = this->cylinGrid.zGrid.size()-1;
+size_t gridPhiLen = this->cylinGrid.phiGrid.size()-1;
+size_t gridZLen = this->cylinGrid.zGrid.size()-1;
 COMPLEX128_t k = sqrt(-1i*omega*mu*sigmaFullSpace +omega*omega *mu *M_epsilon0);
 COMPLEX128_t kr,ikr;
 Eigen::Vector3d emitDirectionXYZ, receDirectionXYZ; //收发装置的方向
@@ -186,10 +188,10 @@ for(size_t idC=0; idC< (size_t)this->configNum; ++idC){
     for(size_t idrho=0; idrho< rhoLen; ++idrho){
         volumRho =std::fabs(this->cylinGrid.rhoGrid[idrho+1] - this->cylinGrid.rhoGrid[idrho]);//rho方向长度
         lenRho = 0.5*(this->cylinGrid.rhoGrid[idrho+1] + this->cylinGrid.rhoGrid[idrho]);//该单元对应的半径rho
-        for(size_t idphi=0; idphi< phiLen; ++idphi){
+        for(size_t idphi=0; idphi< gridPhiLen; ++idphi){
             volumPhi = lenRho*std::fabs(this->cylinGrid.phiGrid[idphi+1]-this->cylinGrid.phiGrid[idphi]);//phi方向长度 partB
 
-            for(size_t idz=0; idz< zLen; ++idz){
+            for(size_t idz=0; idz< gridZLen; ++idz){
                 volumZ = std::fabs(this->cylinGrid.zGrid[idz+1] - this->cylinGrid.zGrid[idz]);//z方向长度
                 //===================================================================
                 // 高斯积分
@@ -237,10 +239,10 @@ for(size_t idC=0; idC< (size_t)this->configNum; ++idC){
                 }//lpGaussInt
                 /*这里需要乘上单元模型参数和一次场参数*/
                 if(isMagnetic){/*IP*/
-                this->sens3d[idC*rhoLen*phiLen*zLen+idrho*phiLen*zLen+idphi*zLen+idz] = 
+                this->sens3d[idC*rhoLen*this->lenPhiFFT*this->lenZFFT+idrho*this->lenPhiFFT*this->lenZFFT+idphi*this->lenZFFT+idz] = 
                             (elemSens*paraC*(volumRho*volumZ*volumPhi/8.0)*1e6).real();//1e6是
                             }else{/*OP*/
-                this->sens3d[idC*rhoLen*phiLen*zLen+idrho*phiLen*zLen+idphi*zLen+idz] = 
+                this->sens3d[idC*rhoLen*this->lenPhiFFT*this->lenZFFT+idrho*this->lenPhiFFT*this->lenZFFT+idphi*this->lenZFFT+idz] = 
                             (elemSens*paraC*(volumRho*volumZ*volumPhi/8.0)*1e6).imag();//1e6是
                             }
             }//end for idz
@@ -252,11 +254,13 @@ void EMICylin::loadSens(COMPLEX128_t *inSensPtr, size_t configNum, size_t lenRho
     if(configNum== this->configNum && lenRho== this->lenRho && lenPhi== this->lenPhi && lenZ ==this->lenZ){
         size_t configShift = lenRho*lenPhi*lenZ;
         size_t layerShift = lenPhi*lenZ;
+        size_t configShiftFFT = this->lenRho*this->lenPhiFFT*this->lenZFFT;
+        size_t layerShiftFFT = this->lenPhiFFT*this->lenZFFT;
         for(size_t idC=0; idC<this->configNum;++idC){
             for(size_t idz=0;idz<lenRho;++idz){/*rho方向*/
                 for(size_t idy=0;idy<lenPhi;++idy){/*phi方向*/
                     for(size_t idx=0;idx<lenZ;++idx){ /*z方向*/
-                        this->sens3d[idC*configShift+idz*layerShift+idy*lenZ+idx]=inSensPtr[idC*configShift+idz*layerShift+idy*lenZ+idx];
+                        this->sens3d[idC*configShiftFFT+idz*layerShiftFFT+idy*this->lenZFFT+idx]=inSensPtr[idC*configShift+idz*layerShift+idy*lenZ+idx];
                     }
                 }
             }//endfor
@@ -270,7 +274,8 @@ void EMICylin::getPredData(Eigen::Map<Eigen::MatrixXcd> outData, size_t configID
     for(size_t idPhi=0; idPhi<this->lenPhi; ++idPhi){
         for(size_t idz=0; idz<this->lenZ; ++idz){
             /*这里idz和idPhi反了但是没错，因为python和Eigen的矩阵格式不一样。似乎*/
-            outData(idz,idPhi)=this->predData[configID*this->lenPhi*this->lenZ+idPhi*this->lenZ+idz];
+            outData(idz,idPhi)=this->predData[configID*this->lenPhiFFT*this->lenZFFT+idPhi*this->lenZFFT+idz+this->startShiftZ];
+            /*需要偏移到测区this->startShiftZ*/
         // outData(idz,idC) = this->predData[idC*this->lenZ+idz];
     }}
 };
@@ -283,15 +288,22 @@ void EMICylin::setObsData(COMPLEX128_t* obsData, size_t configNum, size_t phiNum
         return;
     }else{
         // obsData 应该是 (configNum, phiNum, xNum)的矩阵, channelN优先，xNum内存上连续
-        if(!this->obsData){this->obsData = new COMPLEX128_t[this->configNum* this->lenPhi* this->lenZ]();}
-        if(!this->obsDataFD){this->obsDataFD = new COMPLEX128_t[this->configNum* this->lenPhi* this->lenZ]();}
-        size_t sizeAllData =this->configNum* this->lenPhi* this->lenZ;
-        for(size_t idC=0;idC<sizeAllData;++idC){
-            this->obsData[idC] = obsData[idC];
-        }
+        size_t sizeAllData =this->configNum* this->lenPhiFFT* this->lenZFFT;
+        size_t layerSize = this->lenPhiFFT* this->lenZFFT;
+        if(!this->obsData){this->obsData = new COMPLEX128_t[sizeAllData]();}
+        if(!this->obsDataFD){this->obsDataFD = new COMPLEX128_t[sizeAllData]();}
+        for(size_t idC=0;idC<this->configNum;++idC){
+            for(size_t idPhi=0; idPhi<this->lenPhi;++idPhi){
+                for(size_t idX=0; idX<this->lenZ;++idX){
+                    this->obsData[idC*layerSize+idPhi*this->lenZFFT+idX+this->startShiftZ] = obsData[idC*phiNum*xNum+idPhi*xNum+idX];
+                    /*需要偏移到测区 this->startShiftZ*/
+                }//endFor
+            }//endFor
+        }//endFor
+        
         //转化到到频率域的傅里叶变换的plan
         int rank =2;
-        int n[] = {(int)this->cylinGrid.phiGrid.size()-1, (int) this->cylinGrid.zGrid.size()-1};
+        int n[] = {(int) this->lenPhiFFT, (int) this->lenZFFT};
         int idist = n[0]*n[1], odist = n[0]*n[1];
         int istride  = 1, ostride =1; /* array is contiguous in memory */
         int *inembed = n, *onembed = n;
@@ -304,9 +316,9 @@ void EMICylin::setObsData(COMPLEX128_t* obsData, size_t configNum, size_t phiNum
                                 FFTW_FORWARD, FFTW_ESTIMATE);
         fftw_execute(obsFFT);
         /*既然设置了观测数据，那肯定是想要做反演了，把反演的FFT也初始化了*/
-        int fftNUM_mod = (int) (this->cylinGrid.rhoGrid.size()-1);
-        if(!this->invMod3d){this->invMod3d = new COMPLEX128_t[this->lenRho*this->lenPhi*this->lenZ]();}
-        if(!this->invMod3dFD){this->invMod3dFD = new COMPLEX128_t[this->lenRho*this->lenPhi*this->lenZ]();}
+        int fftNUM_mod = (int) this->lenRho;
+        if(!this->invMod3d){this->invMod3d = new COMPLEX128_t[this->lenRho*this->lenPhiFFT*this->lenZFFT]();}
+        if(!this->invMod3dFD){this->invMod3dFD = new COMPLEX128_t[this->lenRho*this->lenPhiFFT*this->lenZFFT]();}
         this->invModIFFT = fftw_plan_many_dft(rank,  n,  fftNUM_mod,
                         reinterpret_cast<fftw_complex*> (&this->invMod3dFD[0]), inembed,
                         istride,  idist,
@@ -325,21 +337,21 @@ void EMICylin::setLambda(double lambdaRho, double lambdaPhi, double lambdaX, dou
 void EMICylin::genDiracVec()
 {
     //根据内部数据生成矩阵以及矩阵的频率
-    this->diracVecX = new COMPLEX128_t[this->lenZ]();//filled zero
-    this->diracVecXFD = new COMPLEX128_t[this->lenZ]();//filled zero
-    this->diracVecPhi = new COMPLEX128_t[this->lenPhi]();//filled zero
-    this->diracVecPhiFD = new COMPLEX128_t[this->lenPhi]();//filled zero
+    this->diracVecX = new COMPLEX128_t[this->lenZFFT]();//filled zero
+    this->diracVecXFD = new COMPLEX128_t[this->lenZFFT]();//filled zero
+    this->diracVecPhi = new COMPLEX128_t[this->lenPhiFFT]();//filled zero
+    this->diracVecPhiFD = new COMPLEX128_t[this->lenPhiFFT]();//filled zero
     // assign data to diracVec
     *(this->diracVecX+0) = 1.0;
     *(this->diracVecX+1) = -1.0;//s(1)=-1
     *(this->diracVecPhi+0) = 1.0;
     *(this->diracVecPhi+1) = -1.0;//s(1)=-1
     // gen Dirac func in freq domain
-    fftw_plan planDiracX = fftw_plan_dft_1d(this->lenZ,
+    fftw_plan planDiracX = fftw_plan_dft_1d(this->lenZFFT,
                         reinterpret_cast<fftw_complex*> (&this->diracVecX[0]), reinterpret_cast<fftw_complex*> (&this->diracVecXFD[0]),
                         FFTW_FORWARD,
                         FFTW_ESTIMATE);// FFTW_ESTIMATE. FFTW_MEASURE
-    fftw_plan planDiracPhi = fftw_plan_dft_1d(this->lenPhi,
+    fftw_plan planDiracPhi = fftw_plan_dft_1d(this->lenPhiFFT,
                         reinterpret_cast<fftw_complex*> (&this->diracVecPhi[0]), reinterpret_cast<fftw_complex*> (&this->diracVecPhiFD[0]),
                         FFTW_FORWARD,
                         FFTW_ESTIMATE);// FFTW_ESTIMATE. FFTW_MEASURE
@@ -376,7 +388,7 @@ void EMICylin::genRhoMatrix()
 }//endFunc
 
 void EMICylin::inversion(){
-    size_t modelSize = this->lenRho*this->lenPhi*this->lenZ;
+    size_t modelSize = this->lenRho*this->lenPhiFFT*this->lenZFFT;
     /*初始化反演结果*/
     std::cout<<"初始化反演结果(置为0)..."<<std::endl;
     for(size_t idx=0; idx<modelSize; ++idx){
@@ -402,16 +414,16 @@ void EMICylin::inversion(){
     /*invert in freq domain*/
     //按顺序计算
     std::cout<<"按顺序计算各个波数..."<<std::endl;
-    for(size_t idPhi=0; idPhi<this->lenPhi; ++idPhi ){
-        for(size_t idX=0; idX<this->lenZ; ++idX ){
+    for(size_t idPhi=0; idPhi<this->lenPhiFFT; ++idPhi ){
+        for(size_t idX=0; idX<this->lenZFFT; ++idX ){
             this->invWaveNum(idPhi, idX);
         }
     }
     /*backward*/
     fftw_execute(this->invModIFFT);
     /*逆变换之后要除以变换矩阵大小; div the size of matrix;*/
-    size_t modSize = this->lenRho*this->lenPhi*this->lenZ;
-    double IFFTdivValue = this->lenPhi*this->lenZ;
+    size_t modSize = this->lenRho*this->lenPhiFFT*this->lenZFFT;
+    double IFFTdivValue = this->lenPhiFFT*this->lenZFFT;
     for(size_t idm =0; idm<modSize; ++idm){
         this->invMod3d[idm]/=IFFTdivValue;
     }
@@ -422,21 +434,22 @@ void EMICylin::inversion(){
 void EMICylin::invWaveNum(size_t idKPhi, size_t idKX){
     /*init inversion data*/
     size_t matSize = this->lenRho;
-    size_t idShiftInEachLayer = idKPhi*this->lenZ+idKX;
+    size_t idShiftInEachLayer = idKPhi*this->lenZFFT+idKX;
     COMPLEX128_t* Gmat = new COMPLEX128_t[this->configNum*matSize]();/*该波数配置下的敏感度函数 Gx-y*/
     COMPLEX128_t* obsKFD = new COMPLEX128_t[this->configNum]();/*该波数配置下的观测数据*/
     /*赋值 Gmat 与 obsKFD*/
-    size_t shiftLayer = this->lenPhi*this->lenZ;
-    size_t shiftChannel = this->lenRho*shiftLayer;/*每个通道是一个三维矩阵的敏感度*/
+    size_t shiftLayer = this->lenPhiFFT*this->lenZFFT;
+    size_t sensShiftChannel = this->lenRho*shiftLayer;/*每个通道是一个三维矩阵的敏感度*/
     for(size_t idC=0; idC<this->configNum; ++idC){
-        for(size_t idRho=0; idRho<matSize; ++idRho){
-            *(Gmat+idC*this->configNum+ idRho) = *(this->sens3dFD + idC*shiftChannel+idRho*shiftLayer+ idShiftInEachLayer);/*这个波数的敏感度矩阵*/
+        for(size_t idRho=0; idRho<this->lenRho; ++idRho){
+            *(Gmat+idC*this->lenRho+ idRho) = *(this->sens3dFD + idC*sensShiftChannel+idRho*shiftLayer+ idShiftInEachLayer);/*这个波数的敏感度矩阵*/
         }//endfor
         obsKFD[idC] = this->obsDataFD[idC*shiftLayer+idShiftInEachLayer];/*这个波数的观测数据*/
     }//endfor
+
     /*转化为eigen3矩阵*/
-    Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> GmatEigen(Gmat,this->configNum, matSize);// trans to eigen3
-    Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> obsKFDEigen(obsKFD, this->configNum, 1);// trans to eigen3
+    Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> GmatEigen(Gmat,this->configNum, matSize); // trans to eigen3
+    Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> obsKFDEigen(obsKFD, this->configNum, 1); // trans to eigen3
     /*正则化矩阵项目*/
     Eigen::SparseMatrix<COMPLEX128_t, Eigen::RowMajor> reguMats = 
     this->lambdaPhi*this->lambdaPhi*this->diracVecPhiFD[idKPhi]*this->diracVecPhiFD[idKPhi]*this->matRho_DtD \
@@ -446,37 +459,37 @@ void EMICylin::invWaveNum(size_t idKPhi, size_t idKX){
 
     /*slove linSystem in MUMPS START*/ 
     Eigen::SparseMatrix<COMPLEX128_t> matA = (GmatEigen.transpose()*GmatEigen+reguMats);
-    size_t* triplet_rows = new size_t[matA.nonZeros()];
-    size_t* triplet_cols = new size_t[matA.nonZeros()];
-    COMPLEX128_t* triplet_elems = new COMPLEX128_t[matA.nonZeros()];
-    getTriElems(&matA, triplet_rows, triplet_cols, triplet_elems, matA.nonZeros());
     Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> GT_dot_obs_FD;
     GT_dot_obs_FD = GmatEigen.transpose()*obsKFDEigen;
     COMPLEX128_t* outData= new COMPLEX128_t[matSize]();/*也是降维后的结果*/
     COMPLEX128_t* rhsData = GT_dot_obs_FD.data();
-    bool showInfoFlag =false;
-    MUMPS_slover(triplet_rows, triplet_cols, triplet_elems, matA.nonZeros(), rhsData, outData, matSize, showInfoFlag);
+    /*############################################ method 1*/
+    // bool showInfoFlag =false;
+    // size_t* triplet_rows = new size_t[matA.nonZeros()];
+    // size_t* triplet_cols = new size_t[matA.nonZeros()];
+    // COMPLEX128_t* triplet_elems = new COMPLEX128_t[matA.nonZeros()];
+    // getTriElems(&matA, triplet_rows, triplet_cols, triplet_elems, matA.nonZeros());
+    // MUMPS_slover(triplet_rows, triplet_cols, triplet_elems, matA.nonZeros(), rhsData, outData, matSize, showInfoFlag);
     /*slove linSystem in MUMPS start code section END*/ 
-    /*############################################*/
-    // COMPLEX128_t* xArray= new COMPLEX128_t[matSize]();/*也是降维后的 结果*/
-    // MUMPSEigen3(Eigen::Map<Eigen::SparseMatrix<COMPLEX128_t>>(matA.rows(),matA.cols(), 
-    //             matA.nonZeros(), matA.outerIndexPtr(), matA.innerIndexPtr(), matA.valuePtr()),
-    //             Eigen::Map<Eigen::VectorXcd>(xArray, matSize),
-    //             Eigen::Map<Eigen::VectorXcd>(rhsData, matSize),
-    //             false);
-    /*############################################*/
+    /*############################################  method 2*/
+    MUMPSEigen3(Eigen::Map<Eigen::SparseMatrix<COMPLEX128_t>>(matA.rows(),matA.cols(), 
+                matA.nonZeros(), matA.outerIndexPtr(), matA.innerIndexPtr(), matA.valuePtr()),
+                Eigen::Map<Eigen::VectorXcd>(outData, matSize),
+                Eigen::Map<Eigen::VectorXcd>(rhsData, matSize),
+                false);
+    /*############################################  method end*/
     /*slove linSystem in MUMPS END*/
 
     /*把反演结果组装还原到全局*/
     for(size_t idRho=0; idRho<this->lenRho; ++idRho){
-        this->invMod3dFD[idRho*this->lenRho + idShiftInEachLayer] = outData[idRho];
+        this->invMod3dFD[idRho*shiftLayer + idShiftInEachLayer] = outData[idRho];
     }
     /*释放内存！！！*/
     delete[] Gmat;
     delete[] obsKFD;
-    delete[] triplet_rows;
-    delete[] triplet_cols;
-    delete[] triplet_elems;
+    // delete[] triplet_rows;
+    // delete[] triplet_cols;
+    // delete[] triplet_elems;
     delete[] outData;
     matA.resize(0,0);
     GT_dot_obs_FD.resize(0,0);

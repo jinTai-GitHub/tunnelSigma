@@ -78,3 +78,5 @@ if __name__=="__main__":
     fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"reConstructData_(d).png",
                         bbox_inches = 'tight')
     #%%
+    print(f"invMod maxValue:{np.max(np.real(invMod))}")
+    print(f"rePredOP maxValue:{np.max(np.real(reConstructData))}")
