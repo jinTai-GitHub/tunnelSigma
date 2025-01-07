@@ -10,3 +10,4 @@
 *_win.py
 *_wsl.py
 !.gitignore
+*.so
