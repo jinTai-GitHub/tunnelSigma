@@ -16,7 +16,9 @@ typedef std::complex<double> COMPLEX128_t;
 using namespace std::complex_literals;
 const double M_mu0 = 4*M_PI*1e-7;// M_PI 
 const double M_epsilon0 = 8.854187816292039e-12;
-/// @brief 使用格林函数计算任意方向的偶极子源的电磁场
+/// @brief 使用格林函数计算任意方向的偶极子源的电磁场，时谐因子exp(iwt)
+/// 电场格林函数是奇函数(磁偶极子源)
+/// 磁场格林函数是偶函数(磁偶极子源)
 void greenFuncField(const Eigen::Map<Eigen::Vector3d> sourceDirection,
                         const Eigen::Map<Eigen::Vector3d> receiverXYZ,
                         Eigen::Map<Eigen::Vector3cd> outFieldXYZ,
@@ -69,6 +71,7 @@ void greenFuncField(const Eigen::Map<Eigen::Vector3d> sourceDirection,
         outGreenFunc(1, 2) = -1.0*subA*x/r;
         outGreenFunc(2, 2) = 0.0;
     }//endif
+    std::cout<<outGreenFunc<<std::endl;
     outFieldXYZ = outGreenFunc*(sourceDirection.normalized());
     }//endFunc
 

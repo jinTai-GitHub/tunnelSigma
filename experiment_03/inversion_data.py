@@ -88,7 +88,7 @@ if __name__ == "__main__":
         for idphi in range(np.size(model, 1)):#遍历每个单元
                 modR = (rhoGrid[idrho]*0.5+rhoGrid[idrho+1]*0.5) #单元中心半径
                 modPhi =  0.5*phiGrid[idphi]+0.5*phiGrid[idphi+1] #单元中心经度角
-                if(modPhi<np.pi and modR*np.sin(modPhi)>0.5 and modR*np.sin(modPhi)<1.2):
+                if(modPhi<np.pi and modR*np.sin(modPhi)>2.0 and modR*np.sin(modPhi)<3.0 and modR<5.0):
                     model[idrho,idphi, 20:40]= 1.0/abRhos-1.0/bgRhos
                     model[idrho,idphi, 70:130]= 1.0/abRhos-1.0/bgRhos
                     model[idrho,idphi, 160:180]= 1.0/abRhos-1.0/bgRhos
@@ -102,7 +102,7 @@ if __name__ == "__main__":
     print("setObsData...")
     cyLinEMI.setObsData(obsData)
     print("setLambda...")
-    cyLinEMI.setLambda(lambdaRho=2.0,  lambdaPhi=2.0,  lambdaX=2.0,  lambdaM=1.0)
+    cyLinEMI.setLambda(lambdaRho=10.0,  lambdaPhi=10.0,  lambdaX=1.0,  lambdaM=1.0)
     print("inversion...")
     cyLinEMI.inversion()
     print("getInvMod...")
@@ -135,4 +135,4 @@ if __name__ == "__main__":
              np.sum(model*SensMatrix4d[3,:,:,:])]
     print(f"frowardOP:{forOP}")
     #%%
-    os.system("python -u  '/home/jintai/proj/tunnelSigma/experiment_03/plotFunc.py' ")
+    # os.system("python -u  '/home/jintai/proj/tunnelSigma/experiment_03/plotFunc.py' ")

@@ -141,13 +141,15 @@ getGaussPt(Eigen::Map<Eigen::VectorXd>(&x0[0], intPtNum),
 ==========================================================================
 */
 Eigen::Vector3cd emitCellField_XYZ, receCellField_XYZ; /*敏感度函数分子的两个项目*/
+Eigen::Vector3cd HpXYZ; /*一次场*/
+COMPLEX128_t Hp_single;
 Eigen::Vector3d relaRece_XYZ; /*每个单元在计算的时候的相对坐标*/
 double volumRho, volumZ, volumPhi, lenRho;
 COMPLEX128_t elemSens=0.0; /*单元提供的响应*/
 double omega = 2.0*M_PI*this->frequency;
 double mur = 1.0; 
 double mu = M_mu0*mur;
-Eigen::Vector3d emitrer_XYZ,receptor_XYZ;
+Eigen::Vector3d emitrer_XYZ,receptor_XYZ,RTET_XYZ;
 COMPLEX128_t paraC; //需要乘上这个, 主要是一次场和别的信息
 
 Eigen::Vector3d cellLoc_Cylin;/*每个单元的坐标，多种格式*/
@@ -167,6 +169,7 @@ for(size_t idC=0; idC< (size_t)this->configNum; ++idC){
     /*这一个部分可以调整对应仪器不同的姿态*/
     emitrer_XYZ << -0.5*this->configOffset.coeffRef(idC), 0.0, 0.0;
     receptor_XYZ <<  0.5*this->configOffset.coeffRef(idC), 0.0, 0.0;//接收线圈位置
+    RTET_XYZ = receptor_XYZ-emitrer_XYZ;
     if(this->configNum<2){
         emitDirectionXYZ = this->configEmit_XYZ;//发射线圈方向
         receDirectionXYZ = this->configRece_XYZ;//接收线圈方向
@@ -176,14 +179,30 @@ for(size_t idC=0; idC< (size_t)this->configNum; ++idC){
     }
     /*除以一次场Hp转化为IP-OP,mu=mu0*/
     if(isMagnetic){/*IP*/
-    paraC = -1.0*(4.0*M_PI*std::pow(this->configOffset(idC), 3.0))/this->magMomnent;
+    paraC = -1.0*(4.0*M_PI*std::pow(this->configOffset(idC), 3.0))/this->magMomnent;/*1/Hp*/
+    /*New 任意方向的收发线圈一次场AnyDirection, 使用线圈位置的最大场，不再是线圈位置的方向的场*/
+    // greenFuncField(Eigen::Map<Eigen::Vector3d>(&emitDirectionXYZ[0]),Eigen::Map<Eigen::Vector3d> (&RTET_XYZ[0]),Eigen::Map<Eigen::Vector3cd> (&HpXYZ[0]), this->sigmaFullSpace, frequency, magMomnent, true);
+    // Hp_single = std::abs(HpXYZ[0])>std::abs(HpXYZ[1])?HpXYZ[0]:HpXYZ[1];
+    // Hp_single = std::abs(Hp_single)>std::abs(HpXYZ[2])?Hp_single:HpXYZ[2];
+    // paraC =1.0/Hp_single;
+
     }else{/*OP*/
-    // paraC = -1.0*(4.0*M_PI*std::pow(this->configOffset(idC), 3.0))/(this->magMomnent);
     kr = k*this->configOffset(idC);
     ikr= 1.0i*kr;
     paraC = -1.0*(4.0*M_PI*std::pow(this->configOffset(idC), 3.0))/(this->magMomnent*(1.0+ikr-kr*kr)*std::exp(-1.0*ikr));
-    paraC = paraC/(1.0i*omega*mu);
-    /*为什么这个算式多了一个mu*/
+    paraC = paraC/(1.0i*omega*mu);/*磁流源带来的一项*/
+    /*New 任意方向的收发线圈一次场AnyDirection, 没有意义，因为不同的线圈都是用的同一个Hp*/
+    // greenFuncField(Eigen::Map<Eigen::Vector3d>(&emitDirectionXYZ[0]),Eigen::Map<Eigen::Vector3d> (&RTET_XYZ[0]),Eigen::Map<Eigen::Vector3cd> (&HpXYZ[0]),this->sigmaFullSpace, frequency, magMomnent, true);
+    // std::cout<<"    ETdir(ET):"<<emitDirectionXYZ.transpose()<<std::endl;
+    // std::cout<<"    RTdir(RT):"<<receDirectionXYZ.transpose()<<std::endl;
+    // std::cout<<"    HpField(RT):"<<HpXYZ.transpose()<<std::endl;
+    // paraC =1.0/HpXYZ.dot(receDirectionXYZ);
+    // Hp_single = std::abs(HpXYZ[0])>std::abs(HpXYZ[1])?HpXYZ[0]:HpXYZ[1];
+    // Hp_single = std::abs(Hp_single)>std::abs(HpXYZ[2])?Hp_single:HpXYZ[2];
+    // paraC =1.0/Hp_single;
+    // paraC = paraC/(1.0i*omega*mu);
+    // std::cout<<"    paraC(new):"<<paraC<<std::endl;
+    
     }
     for(size_t idrho=0; idrho< rhoLen; ++idrho){
         volumRho =std::fabs(this->cylinGrid.rhoGrid[idrho+1] - this->cylinGrid.rhoGrid[idrho]);//rho方向长度
@@ -207,6 +226,7 @@ for(size_t idC=0; idC< (size_t)this->configNum; ++idC){
                             this->cylinGrid.zGrid[idz], this->cylinGrid.zGrid[idz+1] );
                 // 使用三重高斯积分
                 elemSens=0.0;
+                //这里乘一个负号是因为公式里面敏感度函数输入是-r
                 for(size_t lpRho=0; lpRho<intPtNum; ++lpRho){//半径
                     cellLoc_Cylin[rho_] = wrapRho[lpRho];
                     for(size_t lpPhi=0; lpPhi<intPtNum; ++lpPhi){//角度
@@ -328,7 +348,7 @@ void EMICylin::setObsData(COMPLEX128_t* obsData, size_t configNum, size_t phiNum
     }//endIF
 }
 void EMICylin::setLambda(double lambdaRho, double lambdaPhi, double lambdaX, double lambdaM){     
-    this->lambdaRho = lambdaRho;
+    this->lambdaRho = lambdaRho;//全局设置
     this->lambdaPhi = lambdaPhi;
     this->lambdaX = lambdaX;
     this->lambdaM = lambdaM;
@@ -401,7 +421,9 @@ void EMICylin::inversion(){
     this->genSmoothMatrix();
     std::cout<<"准备反演的正则化矩阵genRhoMatrix..."<<std::endl;
     this->genRhoMatrix();
-    
+    std::cout<<"准备深度加权矩阵genMoreRegularization..."<<std::endl;
+    this->genMoreRegularization();
+
     size_t matSize = this->lenRho;
     /*模型最小化约束<每个波数里面模型最小化>*/
     std::cout<<"模型最小化约束..."<<std::endl;
@@ -416,9 +438,15 @@ void EMICylin::inversion(){
     std::cout<<"按顺序计算各个波数..."<<std::endl;
     for(size_t idPhi=0; idPhi<this->lenPhiFFT; ++idPhi ){
         for(size_t idX=0; idX<this->lenZFFT; ++idX ){
+            this->loopM = this->lambdaM;//微调
+            this->loopX = this->lambdaX;
+            this->loopPhi = this->lambdaPhi;
+            this->loopRho = this->lambdaRho;
             this->invWaveNum(idPhi, idX);
+            // this->multiParaInv_kxkyDomain(idPhi, idX);
         }
     }
+
     /*backward*/
     fftw_execute(this->invModIFFT);
     /*逆变换之后要除以变换矩阵大小; div the size of matrix;*/
@@ -450,12 +478,15 @@ void EMICylin::invWaveNum(size_t idKPhi, size_t idKX){
     /*转化为eigen3矩阵*/
     Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> GmatEigen(Gmat,this->configNum, matSize); // trans to eigen3
     Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> obsKFDEigen(obsKFD, this->configNum, 1); // trans to eigen3
+
+    // GmatEigen = GmatEigen*this->depthW;/*深度加权 depth Weight*/
+
     /*正则化矩阵项目*/
     Eigen::SparseMatrix<COMPLEX128_t, Eigen::RowMajor> reguMats = 
-    this->lambdaPhi*this->lambdaPhi*this->diracVecPhiFD[idKPhi]*this->diracVecPhiFD[idKPhi]*this->matRho_DtD \
-    + this->lambdaX*this->lambdaX*this->diracVecXFD[idKPhi]*this->diracVecXFD[idKPhi]*this->matRho_DtD \
-    + this->lambdaRho*this->lambdaRho*this->matRho_D.transpose()*this->matSmooth_LtL*this->matRho_D \
-    + this->lambdaM*this->lambdaM*this->matRho_DtD*this->regularMin;
+    this->loopPhi*this->loopPhi*this->diracVecPhiFD[idKPhi]*this->diracVecPhiFD[idKPhi]*this->matRho_DtD \
+    + this->loopX*this->loopX*this->diracVecXFD[idKX]*this->diracVecXFD[idKX]*this->matRho_DtD \
+    + this->loopRho*this->loopRho*this->matRho_D.transpose()*this->matSmooth_LtL*this->matRho_D \
+    + this->loopM*this->loopM*this->matRho_DtD*this->regularMin;
 
     /*slove linSystem in MUMPS START*/ 
     Eigen::SparseMatrix<COMPLEX128_t> matA = (GmatEigen.transpose()*GmatEigen+reguMats);
@@ -463,14 +494,6 @@ void EMICylin::invWaveNum(size_t idKPhi, size_t idKX){
     GT_dot_obs_FD = GmatEigen.transpose()*obsKFDEigen;
     COMPLEX128_t* outData= new COMPLEX128_t[matSize]();/*也是降维后的结果*/
     COMPLEX128_t* rhsData = GT_dot_obs_FD.data();
-    /*############################################ method 1*/
-    // bool showInfoFlag =false;
-    // size_t* triplet_rows = new size_t[matA.nonZeros()];
-    // size_t* triplet_cols = new size_t[matA.nonZeros()];
-    // COMPLEX128_t* triplet_elems = new COMPLEX128_t[matA.nonZeros()];
-    // getTriElems(&matA, triplet_rows, triplet_cols, triplet_elems, matA.nonZeros());
-    // MUMPS_slover(triplet_rows, triplet_cols, triplet_elems, matA.nonZeros(), rhsData, outData, matSize, showInfoFlag);
-    /*slove linSystem in MUMPS start code section END*/ 
     /*############################################  method 2*/
     MUMPSEigen3(Eigen::Map<Eigen::SparseMatrix<COMPLEX128_t>>(matA.rows(),matA.cols(), 
                 matA.nonZeros(), matA.outerIndexPtr(), matA.innerIndexPtr(), matA.valuePtr()),
@@ -478,22 +501,350 @@ void EMICylin::invWaveNum(size_t idKPhi, size_t idKX){
                 Eigen::Map<Eigen::VectorXcd>(rhsData, matSize),
                 false);
     /*############################################  method end*/
-    /*slove linSystem in MUMPS END*/
 
     /*把反演结果组装还原到全局*/
     for(size_t idRho=0; idRho<this->lenRho; ++idRho){
         this->invMod3dFD[idRho*shiftLayer + idShiftInEachLayer] = outData[idRho];
     }
+
+    /*输出各项的加权*/
+    // double RMS_d, RMS_mx, RMS_mPhi, RMS_mRho, RMS_m;
+    // Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> modFD(outData, this->configNum, 1);
+    // RMS_d = (GmatEigen.transpose()*GmatEigen*modFD-GmatEigen.transpose()*obsKFDEigen).squaredNorm()/this->configNum;
+    // RMS_mx = (this->diracVecXFD[idKPhi]*this->diracVecXFD[idKPhi]*this->matRho_DtD*modFD).squaredNorm()/this->configNum;
+    // RMS_mPhi = (this->diracVecPhiFD[idKPhi]*this->diracVecPhiFD[idKPhi]*this->matRho_DtD*modFD).squaredNorm()/this->configNum;
+    // RMS_mRho = (this->matRho_D.transpose()*this->matSmooth_LtL*this->matRho_D*modFD).squaredNorm()/this->configNum;
+    // RMS_m = (this->matRho_DtD*this->depthW*this->regularMin*modFD).squaredNorm()/this->configNum;
+    // std::cout<<"("<< idKPhi<<", "<<idKX<<"), RMS_d:"<<RMS_d<<", Rho:"<<RMS_mRho<<", Phi:"<<RMS_mPhi<<", x:"<<RMS_mx<<", m:"<<RMS_m<<std::endl;
     /*释放内存！！！*/
     delete[] Gmat;
     delete[] obsKFD;
-    // delete[] triplet_rows;
-    // delete[] triplet_cols;
-    // delete[] triplet_elems;
     delete[] outData;
     matA.resize(0,0);
     GT_dot_obs_FD.resize(0,0);
     reguMats.resize(0,0);
 }//endFunc
+void EMICylin::invWaveNumLoop(size_t idKPhi, size_t idKX){
+    /*init inversion data*/
+    size_t matSize = this->lenRho;
+    size_t idShiftInEachLayer = idKPhi*this->lenZFFT+idKX;
+    COMPLEX128_t* Gmat = new COMPLEX128_t[this->configNum*matSize]();/*该波数配置下的敏感度函数 Gx-y*/
+    COMPLEX128_t* obsKFD = new COMPLEX128_t[this->configNum]();/*该波数配置下的观测数据*/
+    /*赋值 Gmat 与 obsKFD*/
+    size_t shiftLayer = this->lenPhiFFT*this->lenZFFT;
+    size_t sensShiftChannel = this->lenRho*shiftLayer;/*每个通道是一个三维矩阵的敏感度*/
+    for(size_t idC=0; idC<this->configNum; ++idC){
+        for(size_t idRho=0; idRho<this->lenRho; ++idRho){
+            *(Gmat+idC*this->lenRho+ idRho) = *(this->sens3dFD + idC*sensShiftChannel+idRho*shiftLayer+ idShiftInEachLayer);/*这个波数的敏感度矩阵*/
+        }//endfor
+        obsKFD[idC] = this->obsDataFD[idC*shiftLayer+idShiftInEachLayer];/*这个波数的观测数据*/
+    }//endfor
 
+    /*转化为eigen3矩阵*/
+    Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> GmatEigen(Gmat,this->configNum, matSize); // trans to eigen3
+    Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> obsKFDEigen(obsKFD, this->configNum, 1); // trans to eigen3
+
+    // GmatEigen = GmatEigen*this->depthW;/*深度加权 depth Weight*/
+
+    /*正则化矩阵项目*/
+    Eigen::SparseMatrix<COMPLEX128_t, Eigen::RowMajor> reguMats = 
+    this->loopPhi*this->loopPhi*this->diracVecPhiFD[idKPhi]*this->diracVecPhiFD[idKPhi]*this->matRho_DtD \
+    + this->loopX*this->loopX*this->diracVecXFD[idKX]*this->diracVecXFD[idKX]*this->matRho_DtD \
+    + this->loopRho*this->loopRho*this->matRho_D.transpose()*this->matSmooth_LtL*this->matRho_D \
+    + this->loopM*this->loopM*this->matRho_DtD*this->depthW*this->regularMin;
+
+    /*slove linSystem in MUMPS START*/ 
+    Eigen::SparseMatrix<COMPLEX128_t> matA = (GmatEigen.transpose()*GmatEigen+reguMats);
+    Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> GT_dot_obs_FD;
+    GT_dot_obs_FD = GmatEigen.transpose()*obsKFDEigen;
+    COMPLEX128_t* outData= new COMPLEX128_t[matSize]();/*也是降维后的结果*/
+    COMPLEX128_t* rhsData = GT_dot_obs_FD.data();
+    /*############################################  method 2*/
+    MUMPSEigen3(Eigen::Map<Eigen::SparseMatrix<COMPLEX128_t>>(matA.rows(),matA.cols(), 
+                matA.nonZeros(), matA.outerIndexPtr(), matA.innerIndexPtr(), matA.valuePtr()),
+                Eigen::Map<Eigen::VectorXcd>(outData, matSize),
+                Eigen::Map<Eigen::VectorXcd>(rhsData, matSize),
+                false);
+    /*############################################  method end*/
+
+    /*把反演结果组装还原到全局*/
+    for(size_t idRho=0; idRho<this->lenRho; ++idRho){
+        this->invMod3dFD[idRho*shiftLayer + idShiftInEachLayer] = outData[idRho];
+    }
+
+    /*输出各项的加权*/
+    double RMS_d, RMS_mx, RMS_mPhi, RMS_mRho, RMS_m, grow=4.0, increase = 0.3;
+    Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> modFD(outData, this->configNum, 1);
+    RMS_d = (GmatEigen.transpose()*GmatEigen*modFD-GmatEigen.transpose()*obsKFDEigen).squaredNorm()/this->configNum;
+    RMS_mx = (this->diracVecXFD[idKPhi]*this->diracVecXFD[idKPhi]*this->matRho_DtD*modFD).squaredNorm()/this->configNum;
+    RMS_mPhi = (this->diracVecPhiFD[idKPhi]*this->diracVecPhiFD[idKPhi]*this->matRho_DtD*modFD).squaredNorm()/this->configNum;
+    RMS_mRho = (this->matRho_D.transpose()*this->matSmooth_LtL*this->matRho_D*modFD).squaredNorm()/this->configNum;
+    RMS_m = (this->matRho_DtD*this->depthW*this->regularMin*modFD).squaredNorm()/this->configNum;
+    /*动态调整lamda*/
+    bool ReRUN = false;
+    if (RMS_d>1e-4 or RMS_mPhi >1e-4 or RMS_mRho >1e-4 or RMS_m >1e-4){
+        this->loopX*=increase;
+        ReRUN=true;
+    }
+    if (RMS_d>1e-4 or RMS_mx >1e-4 or RMS_mRho >1e-4 or RMS_m >1e-4){
+        this->loopPhi*=increase;
+        ReRUN=true;
+    }
+    if (RMS_d>1e-4 or RMS_mx >1e-4 or RMS_mRho >1e-4 or RMS_m >1e-4){
+        this->loopRho*=increase;
+        ReRUN=true;
+    }
+    if (RMS_d>1e-4 or RMS_mx >1e-4 or RMS_mRho >1e-4 or RMS_m >1e-4){
+        this->loopM*=increase;
+        ReRUN=true;
+    }
+    if(RMS_mPhi >1e-4 ){this->loopPhi*=grow; ReRUN=true;}
+    if(RMS_mRho >1e-4 ){this->loopRho*=grow; ReRUN=true;}
+    if(RMS_m >1e-4 ){this->loopM*=grow; ReRUN=true;}
+    if(RMS_mx >1e-4 ){this->loopX*=grow; ReRUN=true;}
+
+    /*释放内存！！！*/
+    delete[] Gmat;
+    delete[] obsKFD;
+    delete[] outData;
+    matA.resize(0,0);
+    GT_dot_obs_FD.resize(0,0);
+    reguMats.resize(0,0);
+    //在运行一遍：
+    if (RMS_d<1e-6){
+        ReRUN = false;
+    }
+    if (ReRUN){
+        std::cout<<"("<< idKPhi<<", "<<idKX<<"), Rho:"<<this->loopRho<<", Phi:"<<this->loopPhi<<", x:"<<this->loopX<<", m:"<<this->loopM<<std::endl;
+        std::cout<<"    RMS_d:"<<RMS_d<<", Rho:"<<RMS_mRho<<", Phi:"<<RMS_mPhi<<", x:"<<RMS_mx<<", m:"<<RMS_m<<std::endl;
+        invWaveNum( idKPhi,  idKX);
+        };
+}//endFunc
+
+void EMICylin::genMoreRegularization(){
+    /*深度加权矩阵 Depth Weight*/
+    this->depthW.resize(this->lenRho, this->lenRho);
+    for(size_t idRho=0; idRho<this->lenRho;++idRho){
+        this->depthW.coeffRef(idRho,idRho) = std::pow(0.5*(this->cylinGrid.rhoGrid[idRho+1]+this->cylinGrid.rhoGrid[idRho]), -4.0/2);
+    }
+}//endFunc genMoreRegularization
+
+void EMICylin::multinaryInversion(){
+    size_t modelSize = this->lenRho*this->lenPhiFFT*this->lenZFFT;
+    size_t dataSize = this->configNum* this->lenPhiFFT*this->lenZFFT;
+    /*初始化反演结果*/
+    std::cout<<"初始化反演结果(置为0)..."<<std::endl;
+    for(size_t idx=0; idx<modelSize; ++idx){
+        this->invMod3dFD[idx]=0.0;
+    }
+    /*准备反演的正则化矩阵*/
+    std::cout<<"准备反演的正则化矩阵genDiracVec..."<<std::endl;
+    this->genDiracVec();
+    std::cout<<"准备反演的正则化矩阵genSmoothMatrix..."<<std::endl;
+    this->genSmoothMatrix();
+    std::cout<<"准备反演的正则化矩阵genRhoMatrix..."<<std::endl;
+    this->genRhoMatrix();
+    std::cout<<"准备深度加权矩阵genMoreRegularization..."<<std::endl;
+    this->genMoreRegularization();
+
+    size_t matSize = this->lenRho;
+    /*模型最小化约束<每个波数里面模型最小化>*/
+    std::cout<<"模型最小化约束..."<<std::endl;
+    this->regularMin = Eigen::MatrixXd::Identity(matSize,matSize);
+    /*模型深度方向光滑*/
+    std::cout<<"模型深度方向光滑..."<<std::endl;
+    this->regularSmoothRho = Eigen::SparseMatrix<COMPLEX128_t, Eigen::RowMajor>(this->matRho_D.transpose()*this->matSmooth_LtL*this->matRho_D);
+    /*另外两个方向的光滑项模型在每个波数中会改变，不在这里生成*/
+
+    /*invert in freq domain*/
+    //按顺序计算
+    size_t maxLoop = 10;
+    double RMSLoop = 0.0, endRMS = 1e-6;
+    size_t modSize = this->lenRho*this->lenPhiFFT*this->lenZFFT;
+    double IFFTdivValue = this->lenPhiFFT*this->lenZFFT;
+    /*初始化 多元反演结果在mod3d 里面，和普通的反演代码用处不一样*/
+    COMPLEX128_t* mod3d_Saved = new COMPLEX128_t[this->lenRho*this->lenPhiFFT*this->lenZFFT]();
+    for(size_t idm =0; idm<modSize; ++idm){
+            mod3d_Saved[idm] = this->mod3d[idm];
+            this->mod3d[idm]=0.0;
+    }
+    //多元反演
+    for(size_t idLoop=0; idLoop<maxLoop; ++idLoop){
+        std::cout<<"    Loop:"<<idLoop<<std::endl;
+        for(size_t idPhi=0; idPhi<this->lenPhiFFT; ++idPhi ){
+            for(size_t idX=0; idX<this->lenZFFT; ++idX ){
+                this->invWaveNum(idPhi, idX);
+            }
+        }
+        /*backward*/
+        fftw_execute(this->invModIFFT);
+        /*逆变换之后要除以变换矩阵大小; div the size of matrix;*/
+        for(size_t idm =0; idm<modSize; ++idm){
+            this->invMod3d[idm]/=IFFTdivValue;
+            this->mod3d[idm] += this->invMod3d[idm];
+        }
+        /*多元函数更新 更新this->mod3d为多元修正的模型，会覆盖掉，但是影响不大 */
+
+        for(size_t idm =0; idm<modSize; ++idm){
+            if (this->mod3d[idm].real() >0.01*0.4){
+                this->mod3d[idm] = 0.5*this->mod3d[idm]+ 0.5*0.01;
+            }else if(this->mod3d[idm].real() < -0.01*0.4){
+                this->mod3d[idm] = 0.5*this->mod3d[idm]- 0.5*0.01;
+            }else{
+                this->mod3d[idm] = 0.5*this->mod3d[idm]+ 0.5*0.0;
+            }//end if
+        }//end For
+        /*计算残差*/
+        this->runPredData();/*更新this->predDataFD*/
+        RMSLoop = 0.0;
+        for(size_t idm =0; idm<dataSize; ++idm){
+            this->obsDataFD[idm] -= this->predDataFD[idm];
+            RMSLoop+= std::norm(this->obsDataFD[idm]);
+        }
+        RMSLoop/=dataSize;
+        std::cout<<"        RMS:"<<RMSLoop<<std::endl;
+         /*如果数据残差很小，就不继续迭代了*/
+        if (RMSLoop<endRMS){std::cout<<"    达到收敛RMS:"<<RMSLoop<<std::endl;break;}
+    }//end loop
+    /*更新到真正的结果中,并还原mod3d*/
+    for(size_t idm =0; idm<modSize; ++idm){
+        this->invMod3d[idm] = this->mod3d[idm];
+        this->mod3d[idm] = mod3d_Saved[idm];
+    }
+    this->regularMin.resize(0,0);//可以不重复生成的
+    this->regularSmoothRho.resize(0,0);//
+}//endFunc
+
+void EMICylin::multiParaInv_kxkyDomain(size_t idKPhi, size_t idKX){
+    /*init inversion data*/
+    size_t matSize = this->lenRho;
+    size_t idShiftInEachLayer = idKPhi*this->lenZFFT+idKX;
+    COMPLEX128_t* Gmat = new COMPLEX128_t[this->configNum*matSize]();/*该波数配置下的敏感度函数 Gx-y*/
+    COMPLEX128_t* obsKFD = new COMPLEX128_t[this->configNum]();/*该波数配置下的观测数据*/
+    /*赋值 Gmat 与 obsKFD*/
+    size_t shiftLayer = this->lenPhiFFT*this->lenZFFT;
+    size_t sensShiftChannel = this->lenRho*shiftLayer;/*每个通道是一个三维矩阵的敏感度*/
+    for(size_t idC=0; idC<this->configNum; ++idC){
+        for(size_t idRho=0; idRho<this->lenRho; ++idRho){
+            *(Gmat+idC*this->lenRho+ idRho) = *(this->sens3dFD + idC*sensShiftChannel+idRho*shiftLayer+ idShiftInEachLayer);/*这个波数的敏感度矩阵*/
+        }//endfor
+        obsKFD[idC] = this->obsDataFD[idC*shiftLayer+idShiftInEachLayer];/*这个波数的观测数据*/
+    }//endfor
+
+    /*转化为eigen3矩阵*/
+    Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> Amat(Gmat,this->configNum, matSize); // trans to eigen3
+    Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> yDelta(obsKFD, this->configNum, 1); // trans to eigen3
+
+
+    Eigen::MatrixXcd Brho, Bphi, Bx, Bm, BtBrho, BtBphi, BtBx, BtBm;
+    BtBrho = this->matRho_D.transpose()*this->matSmooth_LtL*this->matRho_D;
+    BtBphi = this->diracVecPhiFD[idKPhi]*this->matRho_DtD;
+    BtBx =this->diracVecXFD[idKX]*this->matRho_DtD;
+    BtBm = this->matRho_DtD*this->depthW*this->regularMin;
+
+    Brho.resize(matSize, matSize);Bphi.resize(matSize, matSize);
+    Bx.resize(matSize, matSize);Bm.resize(matSize, matSize);
+    getPowMatrix(Eigen::Map<Eigen::MatrixXcd> (&(Brho)(0), matSize, matSize), 
+                Eigen::Map<Eigen::MatrixXcd> (&BtBrho(0), matSize, matSize));
+    getPowMatrix(Eigen::Map<Eigen::MatrixXcd> (&(Bphi)(0), matSize, matSize), 
+                Eigen::Map<Eigen::MatrixXcd> (&BtBphi(0), matSize, matSize));
+    getPowMatrix(Eigen::Map<Eigen::MatrixXcd> (&(Bx)(0), matSize, matSize), 
+                Eigen::Map<Eigen::MatrixXcd> (&BtBx(0), matSize, matSize));
+    getPowMatrix(Eigen::Map<Eigen::MatrixXcd> (&(Bm)(0), matSize, matSize), 
+                Eigen::Map<Eigen::MatrixXcd> (&BtBm(0), matSize, matSize));
+
+    Eigen::SparseMatrix<COMPLEX128_t, Eigen::RowMajor> reguMats = this->loopPhi*BtBphi + this->loopX*BtBx + this->loopRho*this->matRho_D.transpose()*this->matSmooth_LtL*this->matRho_D + this->loopM*BtBm;
+
+
+    /*slove linSystem in MUMPS START*/ 
+    Eigen::SparseMatrix<COMPLEX128_t> totalMat = (Amat.transpose()*Amat+reguMats);
+    Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> GT_dot_obs_FD;
+    GT_dot_obs_FD = Amat.transpose()*yDelta;
+    COMPLEX128_t* xDeltaData= new COMPLEX128_t[matSize]();/*也是降维后的结果*/
+    Eigen::Map<Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> xDelta(xDeltaData, this->configNum, 1);
+    COMPLEX128_t* AtyDelta = GT_dot_obs_FD.data();
+    /*############################################  method 2*/
+    MUMPSEigen3(Eigen::Map<Eigen::SparseMatrix<COMPLEX128_t>>(totalMat.rows(),totalMat.cols(), 
+                totalMat.nonZeros(), totalMat.outerIndexPtr(), totalMat.innerIndexPtr(), totalMat.valuePtr()),
+                Eigen::Map<Eigen::VectorXcd>(xDeltaData, matSize),
+                Eigen::Map<Eigen::VectorXcd>(AtyDelta, matSize),
+                false);
+    
+    double F, Frho, Fphi, Fx, Fm, FxNorm, FyNorm;
+    double Crho, Cphi, Cx, Cm;
+    double D, T;
+    double lrho,lPhi,lx,lm;
+    lrho=this->loopRho;lPhi=this->loopPhi;lx=this->loopX;lm=this->loopM;
+    Frho = (Brho*xDelta).squaredNorm();
+    Fphi = (Bphi*xDelta).squaredNorm();
+    Fx = (Bx*xDelta).squaredNorm();
+    Fm = (Bm*xDelta).squaredNorm();
+    F = (Amat*xDelta-yDelta).squaredNorm()+ lrho*Frho +lPhi*Fphi +lx*Fx +lm*Fm;
+    FxNorm = xDelta.squaredNorm();
+    FyNorm = yDelta.squaredNorm();
+
+    double c2d2 = 1.0*1.0*1e-4*1e-4, cdelta=1e-4;
+    bool ReRun = true;
+    if ((Amat*xDelta-yDelta).squaredNorm()< cdelta){
+        ReRun = false;
+        return;
+    }else{
+        Crho = -Frho*lrho*lrho;
+        Cphi = -Fphi*lPhi*lPhi;
+        Cx = -Fx*lx*lx;
+        Cm = -Fm*lm*lm;
+
+        double beta =0;
+        D = -std::pow(FyNorm -F -lrho*Frho -lPhi*Fphi -lx*Fx -lm*Fm, 2.0)/FxNorm;
+        T = (FyNorm -F -lrho*Frho -lPhi*Fphi -lx*Fx -lm*Fm)/FxNorm -beta;
+        
+        this->loopRho = 2*Crho/(c2d2-FyNorm
+                                -2*Cphi/lPhi
+                                -2*Cx/lx
+                                -2*Cm/lm
+                                -D/(beta+T)-beta*D/(beta+T)/(beta+T));
+        this->loopPhi = 2*Cphi/(c2d2-FyNorm
+                            -2*Crho/lrho
+                            -2*Cx/lx
+                            -2*Cm/lm
+                            -D/(beta+T)-beta*D/(beta+T)/(beta+T));
+        this->loopX = 2*Cx/(c2d2-FyNorm
+                            -2*Crho/lrho
+                            -2*Cphi/lPhi
+                            -2*Cm/lm
+                            -D/(beta+T)-beta*D/(beta+T)/(beta+T));
+        this->loopM = 2*Cm/(c2d2-FyNorm
+                            -2*Crho/lrho
+                            -2*Cphi/lPhi
+                            -2*Cx/lx
+                            -D/(beta+T)-beta*D/(beta+T)/(beta+T));
+        if(std::abs(this->loopRho - lrho) <1e-6
+            and std::abs(this->loopPhi - lPhi) <1e-6
+            and std::abs(this->loopX - lx) <1e-6
+            and std::abs(this->loopM - lm) <1e-6
+            and this->loopRho <1e-6
+            and this->loopPhi <1e-6
+            and this->loopX <1e-6
+            and this->loopM <1e-6){
+                ReRun = false;
+        }else{
+            ReRun = true;
+        }//endif
+    }
+
+    /*释放内存！！！*/
+    delete[] Gmat;
+    delete[] obsKFD;
+    delete[] xDeltaData;
+    delete[] AtyDelta;
+    totalMat.resize(0,0);
+    GT_dot_obs_FD.resize(0,0);
+    reguMats.resize(0,0);
+
+    if(ReRun){
+        std::cout<<"("<< idKPhi<<", "<<idKX<<"):F(Ax-y):"<<(Amat*xDelta-yDelta).squaredNorm()<<std::endl;
+        std::cout<<"    , Rho:"<<this->loopRho<<", Phi:"<<this->loopPhi<<", x:"<<this->loopX<<", m:"<<this->loopM<<std::endl;
+        std::cout<<"    , F:"<<Frho<<",    "<<Fphi<<",    "<<Fx<<",  :"<<Fm<<std::endl;
+    }//endif
+}
 } // end Namespace

@@ -188,4 +188,13 @@ void getPowMatrix(Eigen::Map<Eigen::MatrixXcd> outMat,
     // std::cout<<"    JintaiLog:getPowMatrix完成.."<<std::endl;
     }
 
+
+// void DemoMultiParameter(Eigen::Map<Eigen::VectorXd> alphaVec,
+//     Eigen::Map<Eigen::VectorXcd> x_delta,
+//     double &beta,
+//     Eigen::Map<Eigen::VectorXcd> y_delta,
+//     Eigen::Map<Eigen::MatrixXcd> Amat,
+//     std::vector<COMPLEX128_t*> &BmatInitVec,){
+    
+// }
 #endif

@@ -15,10 +15,16 @@
 #include </opt/fftw/include/fftw3.h>
 #include "getTriElems.h"/*inversion*/
 #include "/opt/Libs_jintai/libSolverMUMPS/solverMUMPS.h"/*inversion*/
-
 /*可以不要的一些库，把相关代码删掉就可以去掉了*/
 #include <time.h>//引入头文件
-
+void getPowMatrix(Eigen::Map<Eigen::MatrixXcd> outMat,
+    Eigen::Map<Eigen::MatrixXcd> inMat){
+    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXcd> eigensolver(inMat);    /* 方案3 使用eigen3特征值*/
+    if (eigensolver.info() != Eigen::Success) {std::cerr << "特征分解失败！" << std::endl;return;}
+    Eigen::MatrixXcd eigenvalues = eigensolver.eigenvalues();// 获取特征值
+    Eigen::MatrixXcd eigenvectors = eigensolver.eigenvectors();// 获取特征向量
+    outMat = eigenvectors * eigenvalues.cwiseSqrt().asDiagonal() * eigenvectors.transpose(); // 计算矩阵的1/2次方
+}
 
 /// @brief 定义复数类型，是c++库<complex>的复数，不是c的复数
 typedef std::complex<double> COMPLEX128_t;
@@ -45,7 +51,9 @@ class EMICylin{
     double frequency;
     double magMomnent;
     double lambdaRho, lambdaPhi, lambdaX, lambdaM; /*反演的正则化权重*/
+    double loopRho, loopPhi, loopX, loopM; /*修正的正则化权重*/
     bool outMagField;
+    double *objValue, *lastValue;
     size_t configNum, lenRho, lenPhi, lenZ, lenZFFT,lenPhiFFT, startShiftZ;
 
     Eigen::MatrixXd configEmit_XYZ, configRece_XYZ;
@@ -55,6 +63,7 @@ class EMICylin{
     COMPLEX128_t *mod3d, *mod3dFD, *sens3d, *sens3dFD, *predData, *predDataFD, *obsData, *obsDataFD, *invMod3d, *invMod3dFD;
     fftw_plan modFFT, sensFFT, predIFFT, obsFFT, invModIFFT;
 
+
     /*inversion*/
     /*regularization*/
     COMPLEX128_t *diracVecX, *diracVecXFD, *diracVecPhi, *diracVecPhiFD;
@@ -62,17 +71,18 @@ class EMICylin{
                                                     matRho_D, matRho_DtD,
                                                     regularSmoothRho, regularSmoothPhi, regularSmoothX;
     Eigen::Matrix<COMPLEX128_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> regularMin;
+    Eigen::SparseMatrix<COMPLEX128_t, Eigen::RowMajor> depthW;
 
     EMICylin();
     ~EMICylin();
-    EMICylin( Eigen::Map<Eigen::ArrayXd> rhoGrid,
-      Eigen::Map<Eigen::ArrayXd> phiGrid,
-       Eigen::Map<Eigen::ArrayXd> zGrid,
-       Eigen::Map<Eigen::MatrixXd> configEmit,
-       Eigen::Map<Eigen::MatrixXd> configRece,
-       Eigen::Map<Eigen::ArrayXd> configOffset,
-       const double &sigmaFullSpace,
-        const double &frequency, const double &magMomnent);
+    EMICylin(Eigen::Map<Eigen::ArrayXd> rhoGrid,
+            Eigen::Map<Eigen::ArrayXd> phiGrid,
+            Eigen::Map<Eigen::ArrayXd> zGrid,
+            Eigen::Map<Eigen::MatrixXd> configEmit,
+            Eigen::Map<Eigen::MatrixXd> configRece,
+            Eigen::Map<Eigen::ArrayXd> configOffset,
+            const double &sigmaFullSpace,
+            const double &frequency, const double &magMomnent);
     void setModPara(COMPLEX128_t* modArrRhoPhiX, size_t layerN, size_t lineN, size_t cubeN);
     void Info();
     void runPredData();
@@ -88,10 +98,14 @@ class EMICylin{
     void genDiracVec();
     void genSmoothMatrix();
     void genRhoMatrix();
+    void genMoreRegularization();
     /*反演*/  
     void inversion(); 
    /*反演特定波数*/  
     void invWaveNum(size_t idKPhi, size_t idKX);
+    void invWaveNumLoop(size_t idKPhi, size_t idKX);
+    void multinaryInversion();
+    void multiParaInv_kxkyDomain(size_t idKPhi, size_t idKX); 
 };//end class EMICylinder
 }//end namespace
 #endif  

@@ -56,3 +56,4 @@ cdef extern from "CylinLinear_cpp.h" namespace "CylinLinear":
         void setObsData(COMPLEX128_t* obsData, size_t configNum, size_t phiNum, size_t xNum)
         void setLambda(double lambdaRho, double lambdaPhi, double lambdaX, double lambdaM)
         void inversion()
+        void multinaryInversion()

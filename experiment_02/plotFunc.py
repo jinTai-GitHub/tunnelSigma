@@ -6,7 +6,7 @@ import matplotlib.cm as cm
 import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 import myTool.myColor as diyColor
-import seaborn as sns
+# import seaborn as sns
 import pandas as pd
 import numpy as np
 plt.rc('font', family='Times New Roman')
@@ -53,12 +53,12 @@ def plotFigure01(fig, ax1, xVals, yVal_EMI, yVal_Ana,colorList,channelName):
             markerscale =1, scatterpoints=1,
             loc=3,
             frameon=False,
-            bbox_to_anchor=(1, 0),
+            bbox_to_anchor=(1, -0.5),
             borderaxespad=0)
     ax1.annotate('(a)', (0.35, 3000), color='k',size=15,)
     ax1.grid()
     ax1.set_xlim([np.min(xVals), np.max(xVals)])
-    ax1.set_ylim([np.min(yVal_Ana), np.max(yVal_Ana)])
+    ax1.set_ylim([np.min(yVal_Ana)-200, np.max(yVal_Ana)+200])
     ax1.tick_params(axis='x', colors=(0,0,0,0))# 透明刻度值
 
 #绘制绝对误差
@@ -69,7 +69,7 @@ def plotFigure02(fig, ax1, xVals, yVal_EMI, yVal_Ana,colorList,channelName):
         ax1.scatter(xVals, yVal_EMI[:,idc]-yVal_Ana[:,idc], marker=markerChannel[idc], s=12, color=colorList[idc], )
     ax1.set_xlabel("Thickness of third layer(m)")
     ax1.set_ylabel("Absolute Error \n (ppm)",labelpad=-1.)
-    ax1.annotate('(b)', (0.35, 14), color='k',size=15,)
+    ax1.annotate('(b)', (0.35, 13), color='k',size=15,)
     ax1.grid(axis='both')
     ax1.set_xlim([np.min(xVals),np.max(xVals)])
     # ax1.set_ylim([np.min(yVal_EMI-yVal_Ana)-5, np.max(yVal_EMI-yVal_Ana)+5])
@@ -86,7 +86,7 @@ def plotFigure03(fig, ax1, xVals, yVal_EMI, yVal_Ana,colorList,channelName):
     ax1.annotate('(c)', (0.35, 1.6), color='k',size=15,)
     ax1.grid(axis='both')
     ax1.set_xlim([np.min(xVals),np.max(xVals)])
-    ax1.set_ylim([0, np.max(fabsArray)])
+    ax1.set_ylim([0, np.max(fabsArray)+0.2])
     ax1.tick_params(axis='x', colors=(0,0,0,0))# 透明刻度值
 def polorPlotMod(fig, ax, depth, LayerColors):
     radius = 25
@@ -112,8 +112,8 @@ def plotRecMod(fig, ax1, figName, abLayerTop, thickVals, LayerColors):
     ax1.fill_between(thickVals, y1=abLayerTop+thickVals, y2= yBot, color=LayerColors[2])
 
     #测线
-    ax1.plot(thickVals, thickVals*0, 'k--', linewidth = 1, label ='measuring line')
-    ax1.text(thickVals[int(np.size(thickVals)/3)], -0.3, 'EMI sensors Location')
+    ax1.plot(thickVals, thickVals*0, '--', linewidth = 1, label ='measuring line', color='w')
+    ax1.text(thickVals[int(np.size(thickVals)/3)], -0.3, 'EMI sensors', color='w')
     #上层
     ax1.text(2.5, -2.0, fr'$\chi_0$ = {0.0}, $\sigma_0$ = {0.001} S/m',c='w')
     #红色
@@ -121,7 +121,7 @@ def plotRecMod(fig, ax1, figName, abLayerTop, thickVals, LayerColors):
     #下层
     ax1.text(2.5, 6.0, fr'$\chi_0$ = {0.0}, $\sigma_0$ = {0.001} S/m',c='w')
 
-    ax1.annotate(figName, (0.35, -2), color='w',size=14,)
+    ax1.annotate(figName, (0.35, -1.5), color='w',size=14,)
     ax1.set_xlim([np.min(thickVals),np.max(thickVals)])
     ax1.set_ylim([yTop,yBot])
     ax1.set_xlabel("Thickness of second layer(m)")
@@ -169,7 +169,7 @@ def smallMod(fig, ax1,figName, yRange, depth, LayerColors):
     ax1.annotate('Rx', (2.3, -0.5), c='w')
     ax1.annotate(figName, (0.1, -1.5), color='w',size=14,)
     #层参数标注
-    ax1.annotate(r'$\sigma_a$=$\sigma_0$', (1, depth[0]+0.5), color='w',size=12,)
+    ax1.annotate(r'$\sigma_a$', (1, depth[0]+0.5), color='w',size=12,)
     ax1.annotate(r'$\chi_a$=$\chi_0$', (1, depth[0]+1.5), color='w',size=12,)
 
     # #背景参数标注
@@ -179,72 +179,75 @@ def smallMod(fig, ax1,figName, yRange, depth, LayerColors):
     # ax1.annotate(r'$\sigma_0$', (1,2), color='w',size=12,)
     # ax1.annotate(r'$\chi_0$', (2,2), color='w',size=12,)
     # ax1.annotate(r'$\sigma_0$', (1.5, 1.5), color='w',size=12,)
+    ax1.yaxis.tick_right()
+    ax1.yaxis.set_label_position("right")
     ax1.set_ylabel('Depth(m)')
     ax1.invert_yaxis()
     ax1.set_xticks([])#移除刻度线(数值)
     ax1.spines['right'].set_visible(True)
     ax1.spines['top'].set_visible(False)
     ax1.spines['bottom'].set_visible(False)
-    ax1.tick_params(bottom=False,top=False,left=True,right=False)#移除刻度线(小尖尖)
+    ax1.tick_params(bottom=False,top=False,left=False,right=True)#移除刻度线(小尖尖)
 
 #%%
 if __name__== "__main__":
-    saveDataName = os.path.split(os.path.realpath(__file__))[0]+'/'+"data/data01.npz"
-    saveFigFile = os.path.split(os.path.realpath(__file__))[0]+'/'+"figures/data01.png"
-    file = np.load(saveDataName, allow_pickle=True)
-    # print(file.files)
-    xCoord = file["varThickness"]
-    OPemi = file["OPemi"]
-    OPIempymod = file["OPIempymod"]
-    channelName=["HCP1.0", "PERPx1.1", "HCP2.0", "PERPx2.1"]
-    # print(f"shape:OPemi:{np.shape(OPemi)}, OPIempymod:{np.shape(OPIempymod)}")
-    colorList4 = [diyColor.keqin[0].rgbaNorm,
-                    diyColor.keqin[2].rgbaNorm,
-                    diyColor.keqin[4].rgbaNorm,
-                    diyColor.keqin[7].rgbaNorm]
-    #绘制曲线
-    fig,ax = plt.subplots(figsize=(4,2),dpi=600)
-    plotFigure01(fig,ax, xVals=xCoord, yVal_EMI=OPemi, colorList=colorList4, yVal_Ana=OPIempymod, channelName=channelName)
-    ax.tick_params(axis='x', colors=(0,0,0,1))# 黑色刻度值
-    fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"data01_(a).png",
-                    bbox_inches = 'tight')
-    #绝对误差
-    fig,ax = plt.subplots(figsize=(4,2),dpi=600)
-    plotFigure02(fig,ax, xVals=xCoord, yVal_EMI=OPemi, yVal_Ana=OPIempymod,colorList=colorList4, channelName=channelName)
-    ax.tick_params(axis='x', colors=(0,0,0,1))# 黑色刻度值
-    fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"data01_(b).png",
-                    bbox_inches = 'tight')
-    #相对误差
-    fig,ax = plt.subplots(figsize=(4,2),dpi=600)
-    plotFigure03(fig,ax, xVals=xCoord, yVal_EMI=OPemi, yVal_Ana=OPIempymod,colorList=colorList4, channelName=channelName)
-    ax.tick_params(axis='x', colors=(0,0,0,1))# 黑色刻度值
-    fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"data01_(c).png",
-                    bbox_inches = 'tight')
-    #模型组
-    fig, ax = plt.subplots(figsize=(4,2),dpi=600)
-    # polorPlotMod(fig, ax, modsColorID2D, modColorVec4, rhoGrid, phiGrid, zGrid)
-    depth = [ 0.3, 4.3]
-    thickVals = np.linspace(0.1, 5.1, 51)
-    plotRecMod(fig, ax, figName='(d)', abLayerTop=0.3, thickVals=thickVals,
-                LayerColors=[diyColor.keqin[4].rgbaNorm,
-                            diyColor.keqin[1].rgbaNorm,
-                            diyColor.keqin[4].rgbaNorm])
-    fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"data01_(d).png",
-                    bbox_inches = 'tight')
-    #模型切片
-    fig, ax = plt.subplots(figsize=(1.1, 3.),dpi=600)
-    smallMod(fig, ax,figName='(e)', yRange=[-2.5 , 5.8], depth = [ 0.3, 4.3], 
-            LayerColors=[diyColor.keqin[4].rgbaNorm,
-                diyColor.keqin[1].rgbaNorm,
-                diyColor.keqin[4].rgbaNorm])
-    fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"data01_(e).png",
-                    bbox_inches = 'tight')
-    #plotLayerMod
     if False:
+        saveDataName = os.path.split(os.path.realpath(__file__))[0]+'/'+"data/data01.npz"
+        saveFigFile = os.path.split(os.path.realpath(__file__))[0]+'/'+"figures/data01.png"
+        file = np.load(saveDataName, allow_pickle=True)
+        # print(file.files)
+        xCoord = file["varThickness"]
+        OPemi = file["OPemi"]
+        OPIempymod = file["OPIempymod"]
+        channelName=["HCP1.0", "PERPx1.1", "HCP2.0", "PERPx2.1"]
+        # print(f"shape:OPemi:{np.shape(OPemi)}, OPIempymod:{np.shape(OPIempymod)}")
+        colorList4 = [diyColor.keqin[0].rgbaNorm,
+                        diyColor.keqin[2].rgbaNorm,
+                        diyColor.keqin[4].rgbaNorm,
+                        diyColor.keqin[7].rgbaNorm]
+        #绘制曲线
+        fig,ax = plt.subplots(figsize=(4,2),dpi=600)
+        plotFigure01(fig,ax, xVals=xCoord, yVal_EMI=OPemi, colorList=colorList4, yVal_Ana=OPIempymod, channelName=channelName)
+        ax.tick_params(axis='x', colors=(0,0,0,1))# 黑色刻度值
+        fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"data01_(a).png",
+                        bbox_inches = 'tight')
+        #绝对误差
+        fig,ax = plt.subplots(figsize=(4,2),dpi=600)
+        plotFigure02(fig,ax, xVals=xCoord, yVal_EMI=OPemi, yVal_Ana=OPIempymod,colorList=colorList4, channelName=channelName)
+        ax.tick_params(axis='x', colors=(0,0,0,1))# 黑色刻度值
+        fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"data01_(b).png",
+                        bbox_inches = 'tight')
+        #相对误差
+        fig,ax = plt.subplots(figsize=(4,2),dpi=600)
+        plotFigure03(fig,ax, xVals=xCoord, yVal_EMI=OPemi, yVal_Ana=OPIempymod,colorList=colorList4, channelName=channelName)
+        ax.tick_params(axis='x', colors=(0,0,0,1))# 黑色刻度值
+        fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"data01_(c).png",
+                        bbox_inches = 'tight')
+        #模型组
+        fig, ax = plt.subplots(figsize=(4,2),dpi=600)
+        # polorPlotMod(fig, ax, modsColorID2D, modColorVec4, rhoGrid, phiGrid, zGrid)
+        depth = [ 0.3, 4.3]
+        thickVals = np.linspace(0.1, 5.1, 51)
+        plotRecMod(fig, ax, figName='(d)', abLayerTop=0.3, thickVals=thickVals,
+                    LayerColors=[diyColor.keqin[4].rgbaNorm,
+                                diyColor.keqin[1].rgbaNorm,
+                                diyColor.keqin[4].rgbaNorm])
+        fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"data01_(d).png",
+                        bbox_inches = 'tight')
+        #模型切片
+        fig, ax = plt.subplots(figsize=(1.1, 3.),dpi=600)
+        smallMod(fig, ax,figName='(e)', yRange=[-2.5 , 5.8], depth = [ 0.3, 4.3], 
+                LayerColors=[diyColor.keqin[4].rgbaNorm,
+                    diyColor.keqin[1].rgbaNorm,
+                    diyColor.keqin[4].rgbaNorm])
+        fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"data01_(e).png",
+                        bbox_inches = 'tight')
+    #plotLayerMod
+    if True:
         fig,ax = plt.subplots(figsize=(6,6),dpi=300)
-        modRhos = [100, 50, 10, 100]
-        depth = [-2, 0, 2]
+        modRhos = [50, 70, 20, 50]
+        depth = [10, 80, 100]
         plotLayerMod(fig, ax, depth, modRhos, xlabelTxt=r'$\rho$ ($Omega$ $\bullet$ m)', ylabelTxt='Delpth(m)')
-        fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"plotFunc.png",
+        fig.savefig(os.path.split(os.path.realpath(__file__))[0]+'/figures/'+"plotFunc.eps",
                     bbox_inches = 'tight')
 #%%

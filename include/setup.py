@@ -1,7 +1,5 @@
 #编译得到.so
 from distutils.core import setup, Extension
-
-from matplotlib.pyplot import annotate
 from Cython.Build import cythonize
 import numpy
 import eigency

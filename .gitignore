@@ -1,2 +1,12 @@
 *.npz
+*.bat
+*.sh
+*.png
+*.pdf
+*.jpg
+*.svg
+*.ipynb
+*_ver2.py
+*_win.py
+*_wsl.py
 !.gitignore

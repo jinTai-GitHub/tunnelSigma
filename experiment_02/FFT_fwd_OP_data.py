@@ -2,6 +2,8 @@
 #计算数据以成图
 #############################################################
 import numpy as np
+import warnings
+warnings.filterwarnings("ignore")
 from tkinter import Scale
 import matplotlib.cm as cm
 import matplotlib.colors as mcolors
@@ -30,7 +32,7 @@ if __name__ == "__main__":
     receDirectionPERPx = np.array([1.0, .0, 0.0], dtype=np.float64)#接受线圈方向PERPx
 
     configNUm=4  #configuration 配置数量
-    configOffset =np.array([1., 1.1, 2., 2.1], dtype=np.float64) #每组收发装置距离方向
+    configOffset =np.array([1.0, 1.1, 2., 2.1], dtype=np.float64) #每组收发装置距离方向
     ########################################################
     configEmit = np.zeros((configNUm,3),dtype=np.float64) #每组收-装置位置方向
     configRece = np.zeros((configNUm,3),dtype=np.float64) #每组-发装置位置方向
@@ -69,9 +71,10 @@ if __name__ == "__main__":
     rhoGrid3 = np.logspace(np.log10(0.5), np.log10(5.1), 81, dtype=np.float64)
     rhoGrid4 = np.logspace(np.log10(5.1), np.log10(15), 40, dtype=np.float64)
     rhoGrid  = np.concatenate([rhoGrid, rhoGrid2[1:], rhoGrid3[1:], rhoGrid4[1:]], axis=0)
-    phiGrid = np.linspace(0.0, np.pi*2, Nphi, dtype=np.float64)
+    phiGrid = np.linspace(-np.pi, np.pi, Nphi, dtype=np.float64)
     zGrid = np.linspace(-25, 25, Nz, dtype=np.float64)
     #cylinder EMI gen
+    frequency=9000
     cyLinEMI = cylinLib.cyEMICylin(rhoGrid= rhoGrid,
                                 phiGrid=phiGrid,
                                 zGrid=zGrid,
@@ -79,14 +82,14 @@ if __name__ == "__main__":
                                 configRece=configRece,
                                 configOffset=configOffset,
                                 sigmaFullSpace = 1.0/bgRhos,
-                                frequency = 9000,
+                                frequency = frequency,
                                 magMomnent = 1.0)
     SensFileName = os.path.split(os.path.realpath(__file__))[0]+'/'+"data/Sens01.npz"
     if not os.path.exists(SensFileName):
         print("Create senstive func...")
         cyLinEMI.genSens(isIP=isIP, intPtNum=3)
         SensMatrix4d = cyLinEMI.getSens()
-        fileSens = np.savez(SensFileName, rhoGrid=rhoGrid, phiGrid=phiGrid, zGrid=zGrid, SensMatrix4d=SensMatrix4d, isIP=isIP)
+        fileSens = np.savez(SensFileName, rhoGrid=rhoGrid, phiGrid=phiGrid, zGrid=zGrid, SensMatrix4d=SensMatrix4d,configOffset=configOffset,configEmit=configEmit, configRece=configRece,frequency=frequency, isIP=isIP)
         print(f"Finished senstive func... Saved in {SensFileName}")
     else:
         fileSens = np.load(SensFileName, allow_pickle=True)
@@ -94,17 +97,25 @@ if __name__ == "__main__":
         rhoGrid_load = fileSens["rhoGrid"]
         phiGrid_load = fileSens["phiGrid"]
         zGrid_load = fileSens["zGrid"]
+        configOffset_load = fileSens["configOffset"]
+        configEmit_load= fileSens["configEmit"]
+        configRece_load= fileSens["configRece"]
+        frequency_load= fileSens["frequency"]
         isIP_load = fileSens["isIP"]
         if (np.all(rhoGrid_load==rhoGrid) 
             and  np.all(phiGrid_load==phiGrid) 
             and np.all(zGrid_load==zGrid)
+            and np.all(configOffset ==configOffset_load)
+            and np.all(configEmit ==configEmit_load)
+            and np.all(configRece ==configRece_load)
+            and frequency_load ==frequency
             and isIP_load==isIP):
             cyLinEMI.loadSens(SensMatrix4d)
         else:
             print("Re-generate senstive func...")
             cyLinEMI.genSens(isIP=isIP, intPtNum=3)
             SensMatrix4d = cyLinEMI.getSens()
-            fileSens = np.savez(SensFileName, rhoGrid=rhoGrid, phiGrid=phiGrid, zGrid=zGrid, SensMatrix4d=SensMatrix4d, isIP=isIP)
+            fileSens =  np.savez(SensFileName, rhoGrid=rhoGrid, phiGrid=phiGrid, zGrid=zGrid, SensMatrix4d=SensMatrix4d,configOffset=configOffset,configEmit=configEmit, configRece=configRece, frequency=frequency, isIP=isIP)
             print(f"Finished senstive func... Saved in {SensFileName}")
     # print("generate senstive func...")
     # cyLinEMI.genSens(isIP, 3)
@@ -128,13 +139,13 @@ if __name__ == "__main__":
             for idphi in range(np.size(modPara, 1)):#遍历每个单元
                     modR = (rhoGrid[idrho]*0.5+rhoGrid[idrho+1]*0.5) #单元中心半径
                     modPhi =  0.5*phiGrid[idphi]+0.5*phiGrid[idphi+1] #单元中心经度角
-                    if(modPhi<np.pi and modR*np.sin(modPhi)>layerTop and modR*np.sin(modPhi)<layerBottom):
+                    if(modPhi<np.pi and modPhi>0 and modR*np.sin(modPhi)>layerTop and modR*np.sin(modPhi)<layerBottom):
                         modPara[idrho,idphi,:]= 1.0/abRhos-1.0/bgRhos
         cyLinEMI.setModProperty(modPara)
         cyLinEMI.runPred()
         IPOPresponse = cyLinEMI.getPredData(isIP)
-        OPemi[idNow,:] = np.real(IPOPresponse[:, (int)(Nphi/2) +1, (int)(Nz/2) +1])
-        print(f"OPemi  Loop{idNow}]: {OPemi[idNow,:]}")
+        OPemi[idNow,:] = np.real(IPOPresponse[:, (int)(Nphi/2) -1, (int)(Nz/2) -1])
+        print(f"OPemi  Loop[{idNow}]: {OPemi[idNow,:]}")
         #empymod
         for idC in range(configNUm):
             if idC%2: #奇数 PERPx

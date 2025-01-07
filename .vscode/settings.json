@@ -68,5 +68,6 @@
         "cinttypes": "cpp",
         "typeindex": "cpp",
         "typeinfo": "cpp"
-    }
+    },
+    "python.defaultInterpreterPath": "/opt/intel/oneapi/intelpython/latest/envs/2022.0.2/bin/python"
 }

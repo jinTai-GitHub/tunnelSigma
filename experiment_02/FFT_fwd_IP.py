@@ -47,7 +47,7 @@ for idx in range(5):
     rhoGrid = np.logspace(np.log10(0.1), np.log10(height), 41, dtype=np.float64)
     rhoGrid2 = np.logspace(np.log10(height), np.log10(10), 61, dtype=np.float64)
     rhoGrid  = np.append(rhoGrid, rhoGrid2[1:])
-    phiGrid = np.linspace(0.0, np.pi*2, Nphi, dtype=np.float64)
+    phiGrid = np.linspace(-np.pi, np.pi, Nphi, dtype=np.float64)
     zGrid = np.linspace(-10, 10, Nz, dtype=np.float64)
     # 设置初始模型
     backgroundPara = 0

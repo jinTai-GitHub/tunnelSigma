@@ -874,8 +874,8 @@ def plotFigFullSpace(saveDataName, saveFigFile):
                             rowspan=1, 
                             colspan=2, )
     xRange = [0, 3]
-    yRange = [-2.5 , 2.8]
-    # yRange = [-2.5 , 7]
+    # yRange = [-2.5 , 2.8]
+    yRange = [-2.5 , 7]
     xTopBot = np.linspace(xRange[0], xRange[1], 15)
     yTop = np.random.random(np.size(xTopBot))*0.2+yRange[1]-0.2
     yTop[0]=yTop[-1]= yRange[1]
@@ -934,8 +934,8 @@ def plotFigFullSpace(saveDataName, saveFigFile):
                             rowspan=1, 
                             colspan=2, )
     xRange = [0, 3]
-    yRange = [-2.5 , 2.8]
-    # yRange = [-2.5 , 7]
+    # yRange = [-2.5 , 2.8]
+    yRange = [-2.5 , 7]
 
     xTopBot = np.linspace(xRange[0], xRange[1], 15)
     yTop = np.random.random(np.size(xTopBot))*0.2+yRange[1]-0.2
@@ -1092,7 +1092,7 @@ def plotFigFullSpace(saveDataName, saveFigFile):
 
     plotDataFigC[np.where(plotDataFigC>10)]=10
 
-    cc1 = ax1.contour(yGrid, xGrid, plotDataFigC, linewidths = 2.,colors='k', linestyles='-',levels=[5],extend='both')#线,画出values = 0和5的那一条等值线
+    cc1 = ax1.contour(yGrid, xGrid, plotDataFigC, linewidths = 2.,colors='k', linestyles='-',levels=[5], extend='both')#线,画出values = 0和5的那一条等值线
     acf1 = ax1.contourf(yGrid, xGrid, plotDataFigC, levels=levelsN, cmap=cmap, norm=norm)#图
     def invLgX(x):
         return 1.0/x
@@ -1219,6 +1219,9 @@ def plotFigFullSpace(saveDataName, saveFigFile):
 
 
 if __name__=="__main__":
-    saveDataName = os.path.split(os.path.realpath(__file__))[0]+'/'+"data/data04_noair.npz"
-    saveFigFile = os.path.split(os.path.realpath(__file__))[0]+'/'+"figures/data04_noair.png"
+    # saveDataName = os.path.split(os.path.realpath(__file__))[0]+'/'+"data/data04_noair.npz"
+    # saveFigFile = os.path.split(os.path.realpath(__file__))[0]+'/'+"figures/data04_noair.png"
+    # plotFigFullSpace(saveDataName, saveFigFile)
+    saveDataName = os.path.split(os.path.realpath(__file__))[0]+'/'+"data/data05_noair.npz"
+    saveFigFile = os.path.split(os.path.realpath(__file__))[0]+'/'+"figures/data05_noair_paper.png"
     plotFigFullSpace(saveDataName, saveFigFile)

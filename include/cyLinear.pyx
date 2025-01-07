@@ -111,6 +111,8 @@ cdef class cyEMICylin:
         self._cthisPtr.setLambda(lambdaRho, lambdaPhi, lambdaX, lambdaM)
     def inversion(self):
         self._cthisPtr.inversion()
+    def multinaryInversion(self):
+        self._cthisPtr.multinaryInversion()
     def getInvMod(self):
         cdef np.ndarray[np.complex128_t, ndim=3, mode="c"] model = np.ascontiguousarray(np.zeros((self._cthisPtr.lenRho ,self._cthisPtr.lenPhi, self._cthisPtr.lenZ), dtype = np.complex128))
         for idz in range(self._cthisPtr.lenRho):
