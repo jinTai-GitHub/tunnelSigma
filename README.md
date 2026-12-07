@@ -21,15 +21,18 @@
 
 ## 论文
 
-**1)** Li, J., J. Liu, W. Liu, R. Guo, K. Du, and R. Liu, 2024, 3-D imaging of whole-space environments
-with electromagnetic induction sensors based on linear approximation: ***Tunnelling and Underground
-Space Technology***, 147, 105708.
-
-**2)** Li, J., J. Liu, W. Liu, J. Ou, and R. Liu, 2026, 3D linear approximation modeling of borehole EM
+**1)** Li, J., J. Liu, W. Liu, J. Ou, and R. Liu, 2026, 3D linear approximation modeling of borehole EM
 response for underground whole-space prospecting: ***Geophysics***, 91(2), D89–D100.
 doi:[10.1190/GEO-2024-0563](https://doi.org/10.1190/GEO-2024-0563)
 
+**2)** 同一套线性近似框架下、**巷道环境**的实现与论文（*Tunnelling and Underground Space Technology*
+2024, 147:105708）见姊妹仓库
+[**tunnel-linear-inv**](https://github.com/jinTai-GitHub/tunnel-linear-inv)；
+**浅地表**环境见 [surface-emi-linear](https://github.com/jinTai-GitHub/surface-emi-linear)；
+**重力场**推广见 [tunnel-gravity](https://github.com/jinTai-GitHub/tunnel-gravity)。
+
 ### 这个方法能做到什么
+
 
 - 对一维模型，线性近似精度较高，**相对误差 < 2%**；
 - 与三维混合有限元–积分方程（FE-IE）方法对比：同一钻孔算例中，本方法采用**预存储灵敏度矩阵**，
