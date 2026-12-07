@@ -1,2 +1,9 @@
 *.npz
 !.gitignore
+
+# Python / build artifacts
+__pycache__/
+*.py[cod]
+*.so
+build/
+*.egg-info/
