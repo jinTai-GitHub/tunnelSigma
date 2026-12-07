@@ -64,7 +64,7 @@ include/              C++ 核心 + Cython 绑定
 sources/              Python 侧辅助
   evaluateLayerResponse.py 层状背景响应（empymod）+ 感应/磁化/耦合异常分离
   evaluateOP.py            观测/正演辅助
-experiment_01..03/    论文算例脚本与结果图
+experiment_01..03/    论文算例脚本；各目录 figures/ 下的 PNG 即论文图件原图
 test/                 冒烟测试脚本
 ```
 
@@ -100,9 +100,7 @@ python setup.py build_ext --inplace
 - 早期代码，**未做工程化整理**：无统一入口、无配置文件、无回归测试；
 - `include/setup.py` 与本机环境绑定（见上）；
 - `test/` 下是手写冒烟脚本，不是自动化测试；
-- `experiment_*/figures/` 里的大图是当时的出图结果，仅作记录，未压缩；
-- 编译产物（`.so`、`__pycache__`）已从仓库移除，需自行构建；
-- 论文中的最终图件与统计由当时的算例脚本产出，**不保证与当前脚本逐位一致**。
+- 编译产物（`.so`、`__pycache__`）已从仓库移除，需自行构建。
 
 ## 引用
 
