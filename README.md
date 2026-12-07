@@ -1,28 +1,41 @@
 # tunnelSigma
 
-**巷道 / 钻孔全空间电磁感应（EMI）三维快速正演的柱坐标系线性近似实现——已发表于 *Geophysics* (2026)。**
+**便携式电磁感应仪（EMI）的全域三维快速线性正演——柱坐标系 · Born 近似 · 1D/2D FFT 加速。**
 
-本仓库是论文 *3D linear approximation modeling of borehole EM response for underground whole-space
-prospecting* 的方法实现：在柱坐标系（`rho`–`phi`–`z`）上离散模型，用 **2D FFT** 加速空间–波数域卷积，
-把三维正演压到秒级，并把二次场分解为 **感应（induction）/ 磁化（magnetization）/ 耦合（coupling）** 三类。
+一套线性近似框架，同时覆盖三种受限工作空间与两类物性异常：
 
-> **状态说明（请先读）：** 这是 2023 年的研究代码，**未做工程化整理**——无统一入口、无自动化测试、
-> 构建路径与本机环境绑定（见「编译」）。代码随论文完成而冻结，后续工作已迁移到
-> [octreeEM](https://github.com/jinTai-GitHub/octreeEM)。**这里保留的是论文方法本身，不是可直接复用的工具链。**
+| 环境 | 约束 | 物性异常 |
+|---|---|---|
+| 浅地表 | 开放工作空间 | **电导率**（→ OP 响应主导） |
+| 巷道 | 一维约束 | **磁化率**（→ IP 响应主导） |
+| 钻孔 / 井下 | 二维约束 | 任意**各向异性**介质 |
+
+核心是把二次响应按积分方程观点分解为 **感应（induction）/ 磁化（magnetization）/ 耦合（coupling）**
+三部分，在 Born 近似下忽略只含二次场源的耦合项，再在空间–波数域用 FFT 把三维卷积压成秒级计算。
+
+本仓库是该方法的 C++/Cython 实现，支撑以下两篇论文。
+
+> **状态说明（请先读）：** 这是 2023–2024 年的研究代码，**未做工程化整理**——无统一入口、
+> 无自动化测试、构建路径与本机环境绑定（见「编译」）。代码随论文完成而冻结，后续的大规模
+> 反演工作已迁移到 [octreeEM](https://github.com/jinTai-GitHub/octreeEM)。
 
 ## 论文
 
-Li, J., J. Liu, W. Liu, J. Ou, and R. Liu, 2026, 3D linear approximation modeling of borehole EM
-response for underground whole-space prospecting: **Geophysics**, 91(2), D89–D100.
+**1)** Li, J., J. Liu, W. Liu, R. Guo, K. Du, and R. Liu, 2024, 3-D imaging of whole-space environments
+with electromagnetic induction sensors based on linear approximation: ***Tunnelling and Underground
+Space Technology***, 147, 105708.
+
+**2)** Li, J., J. Liu, W. Liu, J. Ou, and R. Liu, 2026, 3D linear approximation modeling of borehole EM
+response for underground whole-space prospecting: ***Geophysics***, 91(2), D89–D100.
 doi:[10.1190/GEO-2024-0563](https://doi.org/10.1190/GEO-2024-0563)
 
-论文的主要结论（用于判断这份代码在做什么）：
+### 这个方法能做到什么
 
-- 把线性近似理论从近地表环–环 FD-EMI 系统扩展到**地下钻孔**环境；
-- 在**弱磁性环境**下，系统 out-of-phase（OP）响应中**超过 95%** 由电导率异常的**感应效应**主导，
-  磁化效应可忽略；
-- 三维线性方法对 OP 响应中感应效应的近似，**相对误差小于 2%**；
-- 2D FFT 使三维正演达到**秒级**，可用于钻孔电磁资料的即时三维成像。
+- 对一维模型，线性近似精度较高，**相对误差 < 2%**；
+- 与三维混合有限元–积分方程（FE-IE）方法对比：同一钻孔算例中，本方法采用**预存储灵敏度矩阵**，
+  在**个人笔记本上耗时 1.4 秒**；FE-IE 采用 64 核 × 60 节点并行，**总用时超过 7000 秒**；
+- 对三维模型能正确反映异常体位置，**可为三维反演提供初始模型**；
+- 弱磁性环境下，系统 OP 响应中 **>95%** 由电导率异常的感应效应主导，磁化效应可忽略（Geophysics 2026）。
 
 ## 它做什么
 
@@ -30,13 +43,12 @@ doi:[10.1190/GEO-2024-0563](https://doi.org/10.1190/GEO-2024-0563)
   `mod3d_RhoPhiZ` 下，计算接收点三分量复响应；
 - **背景场**：层状背景响应由 Python 侧调用 [`empymod`](https://empymod.github.io/) 计算，
   再与柱网格异常体响应组合；
-- **二次场分解**：`sources/evaluateLayerResponse.py` 把总异常拆成
-  感应（`IP_I`）/ 磁化（`IP_M`）/ 耦合（`IP_C`）三项，与论文的分类一致；
+- **二次场分解**：`sources/evaluateLayerResponse.py` 把总异常拆成感应（`IP_I`）/ 磁化（`IP_M`）/
+  耦合（`IP_C`）三项，与论文的分类一致；
 - **全空间 Green 函数**：`greenFuncField(...)` 给出均匀全空间点源到接收点的磁 / 电 Green 函数；
 - **反演**：`include/` 中标注 `/*inversion*/` 的部分使用 `MUMPS` 稀疏直接求解器。
 
-线圈类型区分 `HCP`（水平共面）、`PERPX`（垂直），以及 `WALL_HCP` / `WALL_PERPX`
-（巷道 / 井壁贴附布置）——后者是钻孔场景的核心。
+线圈类型区分 `HCP`（水平共面）、`PERPX`（垂直），以及 `WALL_HCP` / `WALL_PERPX`（巷道 / 井壁贴附布置）。
 
 ## 技术栈
 
@@ -105,6 +117,16 @@ python setup.py build_ext --inplace
 ## 引用
 
 ```bibtex
+@article{li3DImagingWholeSpace2024,
+  title   = {3-D imaging of whole-space environments with electromagnetic induction
+             sensors based on linear approximation},
+  journal = {Tunnelling and Underground Space Technology},
+  volume  = {147},
+  pages   = {105708},
+  year    = {2024},
+  author  = {Li, J. and Liu, J. and Liu, W. and Guo, R. and Du, K. and Liu, R.}
+}
+
 @article{li3DLinearApproximation2026,
   title   = {{3D} linear approximation modeling of borehole {EM} response for
              underground whole-space prospecting},
